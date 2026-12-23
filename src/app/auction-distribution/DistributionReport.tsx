@@ -1,0 +1,182 @@
+import { Fragment, useId, useState } from 'react';
+import { ClaimBasis } from './ClaimBasis';
+import { Analysis } from './Analysis';
+import type { AuctionCaseV2 } from '@/lib/auction-distribution-v2';
+import { distributionEntries, surplusNotice } from './distributionEntries';
+import { formatWon } from '@/lib/auction-distribution';
+import type { AuctionReview } from '@/lib/auction/review';
+
+const tableStyle = 'ad-table whitespace-nowrap text-right tabular-nums';
+
+export function DistributionReport({ data, result, showDraft, edit, navigate }: {
+  data: AuctionCaseV2; result: AuctionReview; showDraft: boolean; edit: (index: number, claimKey: string) => void; navigate: (step: number) => void;
+}) {
+  const [opened, setOpened] = useState<string>();
+  const prefix = useId();
+  const { issues, reviews, comparisons, draft, available } = result;
+  const byKey = new Map(reviews.map(r => [r.key, r]));
+  const entries = showDraft && draft ? distributionEntries(data, result) : undefined;
+  const surplus = entries?.surplus;
+  const pending = reviews.filter(r => r.issues.length).length;
+  const excluded = reviews.filter(r => r.excluded).length;
+  return <section className="space-y-3 text-[13px]">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#4b6086] pb-1.5">
+      <h2 className="flex items-center gap-1.5 text-sm font-bold text-[#17365d]">
+        <span aria-hidden="true" className="text-[#137975]">▪</span>
+        {showDraft ? '배당표 초안' : '배당 참가 자격과 채권액'}
+      </h2>
+      {showDraft && draft
+        ? <span className="rounded-[3px] border border-[#b9d9d7] bg-[#e2f2f1] px-2.5 py-0.5 text-xs font-semibold text-[#0d5c59]">검산 완료 · 원 단위</span>
+        : <p className="text-xs text-[#4b6086]">참가 {reviews.length - pending - excluded}건 · 검토 {pending}건 · 제외 {excluded}건</p>}
+    </div>
+    {showDraft && draft && (
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {[
+          ['배당 가능액', available],
+          ['채권자 예상 지급액', draft.payout ?? draft.distributed],
+          ['예상 공탁액', draft.deposit ?? 0n],
+          ['소유자 잉여금(예상)', draft.remainder],
+        ].map(([label, amount]) => (
+          <div key={String(label)} className="rounded-[4px] border border-[#b9d9d7] bg-[#e2f2f1]/60 px-3 py-2">
+            <p className="text-xs font-medium text-[#4b6086]">{label}</p>
+            <p className="mt-0.5 text-base font-bold text-[#0d5c59] tabular-nums">{formatWon(amount as bigint)}</p>
+          </div>
+        ))}
+      </div>
+    )}
+    {!draft && <div role="alert" className="rounded-[4px] border border-amber-200 bg-amber-50 p-3.5 leading-6 text-amber-950">
+      <strong>{issues.some(message => message.includes('검산 실패'))
+        ? '계산 결과가 일치하지 않아 배당표 작성을 보류했습니다.'
+        : '검토를 마치면 배당표를 작성할 수 있습니다.'}</strong>
+      <ul className="mt-1 list-inside list-disc text-[13px]">
+        {issues.map((message,i) => <li key={i}>{message}</li>)}
+        {!!pending && <li>권리 {pending}건의 입력과 확인 상태를 검토하세요.</li>}
+      </ul>
+      <div className="mt-2.5 flex gap-3 font-semibold text-[#137975] underline">
+        <button type="button" onClick={() => navigate(0)}>사건정보 수정</button>
+        <button type="button" onClick={() => navigate(1)}>채권 입력으로 이동</button>
+      </div>
+    </div>}
+    {showDraft && draft && entries ? <Analysis key={data.rules?.sample || data.caseNumber} data={data} result={result} draft={draft}>
+      <p className="text-xs text-[#4b6086]">채권자명을 선택하면 채권액 산정, 배당순위와 예상 수령액을 확인할 수 있습니다.</p>
+      <div className="overflow-x-auto rounded-[4px] border border-[#dce2e8] [container-type:inline-size]">
+        <table className={tableStyle} aria-label="배당표 초안">
+          <thead><tr><th className="text-left">순위</th><th className="text-left">채권자</th><th className="text-left">배당이유</th><th className="text-left">기준일</th>
+          {['신고액','배당기준액','배당액','잔여액','배당비율','미배당액'].map(s => <th className="text-right" key={s}>{s}</th>)}</tr></thead>
+          <tbody>{entries.creditors.map(({row, original, reason, reported, balance, percent},i) => {
+            const review = byKey.get(row.claimKey ?? '');
+            const key = JSON.stringify([row.claimKey,i]);
+            const expanded = opened === key;
+            const id = prefix + '-claim-' + i;
+            return <Fragment key={key}><tr>
+            <td className="text-left">{row.priority}</td><td className="text-left font-semibold text-[#17365d]">
+              {review ? <button type="button" className="flex items-center gap-1 text-left text-[#137975] underline underline-offset-2"
+                aria-label={row.name + ' ' + row.priority + '순위 ' + row.label + ' 계산 근거'} aria-expanded={expanded}
+                aria-controls={expanded ? id : undefined} onClick={() => setOpened(expanded ? undefined : key)}>
+                <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>{row.name}
+              </button> : row.name}
+            </td><td className="max-w-[18rem] whitespace-pre-line break-all text-left">
+              {reason}
+              {(row.kind === 'propertyTax' || row.kind === 'tax') &&
+                <span className="block text-xs text-[#4b6086]">{row.label}</span>}
+              {row.settlement==='deposit'?' · 공탁':''}{row.derivativeKind && row.derivativeName ? ` · ${row.derivativeKind === 'pledge' ? '질권' : row.derivativeKind === 'fullSubrogation' ? '전부대위' : '일부대위'}: ${row.derivativeName}` : ''}</td><td className="text-left">{row.date || '—'}</td>
+            <td className="text-right">{reported === undefined ? '—' : formatWon(reported)}</td>
+            <td className="text-right">{formatWon(row.claim)}</td><td className="text-right font-bold text-[#0d5c59]">{formatWon(row.paid)}</td>
+            <td className="text-right">{formatWon(balance)}</td><td className="text-right">{percent}</td><td className="text-right">{formatWon(row.unpaid)}</td>
+          </tr>
+          {expanded && review && <tr id={id}><td colSpan={10} className="whitespace-normal text-left">
+            <div className="sticky left-2 w-[calc(100cqw-1.25rem)] max-w-full space-y-2 [overflow-wrap:anywhere]">
+              <ClaimBasis result={result} review={review} date={data.rules?.date} expanded invalid={false} selected={original}/>
+              <button type="button" className="text-[#137975] underline" onClick={() => edit(review.creditorIndex,review.key)}>이 채권 수정</button>
+            </div>
+          </td></tr>}
+          </Fragment>;
+          })}</tbody>
+          <tfoot><tr><td colSpan={5} className="text-left">{surplus ? '채권자 소계' : '합계'}</td>
+            <td className="text-right">{formatWon(entries.creditors.reduce((sum,{row}) => sum + row.claim, 0n))}</td>
+            <td className="text-right">{formatWon(draft.distributed)}</td><td>{formatWon(draft.remainder)}</td><td></td>
+            <td className="text-right">{formatWon(entries.creditors.reduce((sum,{row}) => sum + row.unpaid, 0n))}</td>
+          </tr>
+          {surplus && <tr>
+            <td className="text-left">{surplus.priority}</td><td className="text-left">{surplus.name}</td>
+            <td className="text-left">{surplus.reason}</td><td colSpan={3}></td>
+            <td>{formatWon(surplus.amount)}</td><td>{formatWon(0n)}</td><td>{surplus.percent}</td><td></td>
+          </tr>}
+          {surplus && <tr><td colSpan={6} className="text-left">합계</td><td>{formatWon(available)}</td><td>{formatWon(0n)}</td><td colSpan={2}></td></tr>}
+          </tfoot>
+        </table>
+      </div>
+      <div className="rounded-[4px] border border-[#b9d9d7] bg-[#e2f2f1]/50 p-3 leading-6 text-[#17365d]">
+        <p className="font-bold text-[#0d5c59]">배당 가능액 {formatWon(available)} = 채권자 배당액 {formatWon(draft.distributed)} + 소유자 잉여금 {formatWon(draft.remainder)}</p>
+        <p>채권자 예상 지급액 {formatWon(draft.payout??draft.distributed)} · 예상 공탁액 {formatWon(draft.deposit??0n)}</p>
+        <p>집행비용 {formatWon(result.cost)} 포함 총 재원 {formatWon(result.proceeds)} · 제외 {excluded}건</p>
+        {draft.remainder > 0n && <p className="text-xs text-[#4b6086]">{surplusNotice}</p>}
+      </div>
+      {entries.creditors.some(e => e.original.derivativeKind === 'pledge' && e.row.claimKey !== e.original.claimKey) && (
+        <p className="text-xs leading-5 text-[#4b6086]">
+          원 근저당권의 배당액을 질권자와 근저당권자에게 나누어 표시했습니다. 표의 순위는 수령 순서이며 원래 담보권 순위는 계산 근거에서 확인할 수 있습니다.
+        </p>
+      )}
+      {draft.rows.some(row => row.substitute) && <p className="text-xs leading-5 text-[#4b6086]">
+        당해세 대신 변제액은 수령인 명의로 따로 표시하고 나머지 보증금에서 차감했습니다. 원래 신고액은 계산 근거에서 확인할 수 있습니다.
+      </p>}
+      <p className="text-xs leading-5 text-[#4b6086]">배당비율과 미배당액은 한도 등을 반영한 배당기준액으로 계산합니다. 한 권리가 여러 순위로 나뉘거나 신고액이 미확인인 경우 —로 표시합니다. 원 미만 잔액은 소수점 잔여분이 큰 순서, 같으면 계산 목록 순서로 배정합니다. 지급·공탁 및 매수인 인수 여부는 별도로 확인하세요.</p>
+      {reviews.some(r => r.reasons.some(s => s.includes('공탁') || s.includes('제외') || s.includes('미산입') || s.includes('1/2'))) &&
+        <ul className="space-y-1 border-l-2 border-amber-500 pl-3 text-xs text-amber-900">
+          {reviews.map((r,i) => <li key={i}>{r.reasons.filter(s => /공탁|제외|미산입|1\/2/.test(s)).map(s => <p key={s}>{r.name} · {s}</p>)}</li>)}
+        </ul>}
+      <details className="rounded border border-[#dce2e8] bg-white px-3 py-2">
+        <summary className="cursor-pointer font-semibold text-[#17365d]">채권별 참가 근거 및 입력 수정</summary>
+        <div className="mt-2 divide-y divide-[#dce2e8]">
+          {reviews.map(r => {
+            const parts = draft.rows.filter(p => p.claimKey === r.key);
+            const linked = draft.rows.some(p => p.derivativeClaimKey === r.key);
+            const automatic = r.entry.registered && !r.entry.application && !r.excluded;
+            return <article key={r.key} className="py-2 leading-6">
+              <div className="flex flex-wrap justify-between gap-x-3 font-semibold text-[#17365d]">
+                <button type="button" className="text-left text-[#137975] underline" onClick={() => edit(r.creditorIndex,r.key)}>
+                  {r.name} · {r.title}
+                </button>
+                <span>{r.excluded ? '배당 제외' : parts.length ? '배당 참가' : '원 담보권 배당액에서 분배'}</span>
+              </div>
+              <p>{automatic && '당연배당 · '}{[r.entry.basis,r.entry.explanation,
+                r.entry.optional && r.entry.record.endsWith('미입력') ? '' : r.entry.record].filter(Boolean).join(' · ')}</p>
+              {r.excluded && <p className="text-amber-900">{r.reasons[0]}</p>}
+              {linked && <ClaimBasis result={result} review={r} expanded invalid={false}/>}
+            </article>;
+          })}
+        </div>
+      </details>
+      <button type="button" className="text-[13px] font-semibold text-[#137975] underline auction-no-print" onClick={() => navigate(2)}>참가·제외 사유 및 채권액 산정 근거 보기</button>
+    </Analysis> : <>
+      <div className="divide-y divide-[#dce2e8] rounded-[4px] border border-[#dce2e8] bg-white">
+        {reviews.map((r,i) => <article key={i} className="grid gap-3 px-3.5 py-3 lg:grid-cols-[1.1fr_2fr_1fr]">
+          <div><button type="button" className="text-left font-bold text-[#137975] underline underline-offset-4" onClick={() => edit(r.creditorIndex, r.key)}>{r.name} 수정</button>
+          <p className="mt-0.5 text-xs text-[#4b6086]">{r.title}</p></div>
+          <div className="space-y-1">
+            <strong className={r.issues.length ? 'text-amber-800' : r.excluded ? 'text-[#4b6086]' : 'text-[#0d5c59]'}>
+              {r.issues.length ? '검토 필요' : r.excluded ? '배당 제외' : '배당 참가'}</strong>
+            <p className="text-xs text-[#17365d]">
+              {r.entry.registered && !r.entry.application && !r.issues.length && !r.excluded && '당연배당 · '}
+              {[r.entry.basis,r.entry.explanation].filter(Boolean).join(' · ')}
+            </p>
+            {r.issues.map((s,j) => <p key={j} className="text-xs text-amber-900">{s}</p>)}
+            {r.reasons.map(s => <p key={s} className="text-xs text-[#4b6086]">{s}</p>)}
+          </div>
+          <div className="lg:text-right tabular-nums"><p className="text-xs text-[#4b6086]">신고 {formatWon(r.reported)}</p><p className="mt-0.5 font-bold text-[#17365d]">{r.title.includes('질권·대위권') && !r.issues.length && !r.excluded ? '원 담보권 배당액 분배' : <>인정 {r.issues.length ? '보류' : formatWon(r.admitted)}</>}</p></div>
+        </article>)}
+      </div>
+      <p className="text-xs leading-5 text-[#4b6086]">민사집행법 제148조의 참가 경로를 기준으로 검토합니다. 신고액은 원금·이자·비용 합계이며 임차권은 연체차임 공제 후 금액, 조세·공과금은 상세 금액을 사용합니다.</p>
+    </>}
+    {(!data.rules || !draft || !showDraft) && !!comparisons.length && <details className="rounded-[4px] border border-[#dce2e8] bg-white p-3">
+      <summary className="cursor-pointer font-semibold text-[#17365d]">권리별 순위 비교 근거 · {comparisons.length}건</summary>
+      <div className="mt-2.5 max-h-96 overflow-auto">{comparisons.slice(0,300).map((c,i) =>
+        <div key={i} className="border-t border-[#dce2e8] py-2.5">
+          <p>{c.left} <b className="text-[#137975]">{c.order === 0 ? '＝' : c.order < 0 ? '＞' : '＜'}</b> {c.right}</p>
+          <p className="mt-1 text-xs text-[#4b6086]">{c.reason}</p>
+        </div>)}</div>
+      {comparisons.length > 300 && <p className="text-xs text-[#4b6086]">처음 300건을 표시합니다.</p>}
+    </details>}
+    <p className="text-xs leading-5 text-[#4b6086]">단일 재단에 대한 검토용 초안입니다. 신청 범위와 당해세 해당 여부는 입력 자료에 따릅니다. {data.rules ? '지역·시기별 보호 한도와 경과규정, 조정 근거를 확인한 후 사용하세요.' : '기존 형식에서는 순환배당·압류선착 조정·당해세 대신 변제는 지원하지 않습니다.'}</p>
+  </section>;
+}

@@ -1,0 +1,601 @@
+import { seizureContext, seizureFields } from '@/lib/auction/seizure';
+import { formatWon } from '@/lib/auction-distribution';
+import { reviewDistribution } from '@/lib/auction/review';
+import { makeParentRef, findParentMortgage } from '@/lib/auction/derivative';
+import {
+  lessonNumber,
+  classifyTax,
+  limits,
+  newRules,
+  previousTaxLimit,
+  region,
+  type Rules,
+} from '@/lib/auction/rules';
+import { baseline, smallTenantCap, taxList, type Catalog, type TaxKind } from '@/lib/auction/standards';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  type AuctionCaseV2,
+  type AuctionClaimV2,
+  type AuctionCreditorV2,
+  type Fact,
+  type FieldDefinition,
+  guidedFields as claimFields,
+  intakeFields,
+} from '@/lib/auction-distribution-v2';
+import { invalidAmount } from './inputGuide';
+import { Field, FactField, MissingLabels, MoneyInput, secondaryButton } from './IntakeFields';
+import { splitEssentialAndAdvanced } from './claimGroups';
+import { prepareCaseForReview, resolveRuleDate } from './intakeDefaults';
+import type { StoredReport } from '@/lib/auction/intake';
+export function useCaseReview(data: AuctionCaseV2) {
+  const prepared = useMemo(() => prepareCaseForReview(data), [data]);
+  const result = useMemo(() => reviewDistribution(prepared, baseline), [prepared]);
+  return { prepared, result, catalog: baseline };
+}
+type Review = ReturnType<typeof useCaseReview>;
+export function CaseBasis({
+  data,
+  review,
+  updateCase,
+  frozen,
+  section = 'all',
+}: {
+  data: AuctionCaseV2;
+  review: Review;
+  updateCase: <K extends keyof AuctionCaseV2>(key: K, value: AuctionCaseV2[K]) => void;
+  frozen: StoredReport | null;
+  section?: 'notices' | 'rules' | 'arrears' | 'all';
+}) {
+  const { catalog } = review;
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const rules = data.rules;
+  const example = rules?.sample || data.exampleNumber;
+  const arrears = rules?.arrears || [];
+  const taxLimit = invalidAmount(rules?.previousLimit) || arrears.some(r => invalidAmount(r.amount))
+    ? undefined : previousTaxLimit(data);
+  const updateRules = (patch: Partial<Rules>) => updateCase('rules', { ...newRules(), ...rules, ...patch });
+  function editArrears(i: number, update: Partial<(typeof arrears)[number]>) {
+    updateRules({ arrears: arrears.map((r, k) => (k === i ? { ...r, ...update } : r)) });
+  }
+  const resolved = resolveRuleDate(data);
+  const autoResolved = resolveRuleDate({ ...data, rules: rules ? { ...rules, date: '' } : undefined });
+  const effectiveDate = resolved.date;
+  const zone = rules?.zone || region(data.location, effectiveDate, catalog);
+  const basis = rules && limits(zone, effectiveDate, data.buildingType === 'housing', catalog);
+
+  const showNotices = section === 'all' || section === 'notices';
+  const showRules = section === 'all' || section === 'rules';
+  const showArrears = section === 'all' || section === 'arrears';
+
+  return (
+    <>
+      {showNotices && example && (
+        <p className="rounded-[4px] border border-[#b9d9d7] border-l-4 border-l-[#137975] bg-[#e2f2f1]/60 px-3 py-2 text-[13px] leading-5 text-[#17365d]">
+          <strong className="text-[#0d5c59]">연습용 사례 {lessonNumber(example)} · </strong>
+          {example === 1
+            ? '순위 검증용으로 금액과 일부 날짜를 가정했습니다. 종기 후 지방세 추가분은 제외합니다.'
+            : example === 3
+              ? '집행비용을 공제한 실제 배당할 금액의 절반이 소액임차인 전체의 최우선변제 한도입니다.'
+              : example === '6b'
+                ? '가압류 배당액은 원 단위로 안분합니다.'
+                : '자료에 없는 상세 날짜·세목·증빙 조건은 예제용으로 가정했습니다.'}
+        </p>
+      )}
+      {showNotices && frozen && (
+        <details className="rounded-[4px] border border-[#dce2e8] bg-[#f4f6f8] px-3 py-2 text-[13px] text-[#17365d]">
+          <summary className="cursor-pointer font-semibold">저장 당시 결과</summary>
+          <p className="my-1.5 text-[#4b6086]">현재 화면은 입력값을 다시 계산합니다. 아래는 불러온 시점의 저장본입니다.</p>
+          {frozen.draft ? (
+            <div className="space-y-0.5 text-[13px]">
+              <strong className="text-[#0d5c59]">배당액 {formatWon(BigInt(frozen.draft.distributed))}</strong>
+              {frozen.draft.payouts?.map((p) => (
+                <p key={p.name}>
+                  {p.name} · {formatWon(BigInt(p.amount))}
+                </p>
+              ))}
+            </div>
+          ) : (
+            '검토 중 저장한 사건입니다.'
+          )}
+        </details>
+      )}
+      {showRules &&
+        rules &&
+        (() => {
+          const hasTenant = data.creditors.some(c => c.claims.some(q =>
+            q.kind === 'housingTenant' || q.kind === 'commercialTenant'));
+          const showBasisBanner = Boolean(data.buildingType && data.buildingType !== 'other');
+          const toggleLabel = overrideOpen ? '닫기' : rules.date ? '기준일 변경' : '직접 지정';
+          return (
+            <div className="space-y-2.5 border-t border-[#dce2e8] pt-2.5 text-[13px]">
+              {(hasTenant || data.tenantFundNeedsSplit) && (
+                <div className="space-y-1 text-xs leading-5 text-[#4b6086]">
+                  <p>주택·상가 소액임차인 전체의 최우선변제 한도는 실제 배당할 금액의 1/2입니다.
+                    {!data.tenantFundNeedsSplit && review.result.available > 0n && (
+                      <strong className="ml-1 text-[#0d5c59]">
+                        {formatWon(review.result.available)} × 1/2 = {formatWon(smallTenantCap(review.result.available))}
+                      </strong>
+                    )}
+                  </p>
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" className="mt-1" checked={!!data.tenantFundNeedsSplit}
+                      onChange={e => updateCase('tenantFundNeedsSplit', e.target.checked)} />
+                    건물과 대지의 배당재원을 따로 계산해야 합니다
+                  </label>
+                  <p>임대인 소유 대지는 원칙적으로 포함합니다. 분할매각, 다른 소유자의 대지, 나대지에 저당권 설정 후 신축한 건물 등은 재원 구분이 필요합니다.</p>
+                  {data.tenantFundNeedsSplit && (
+                    <p className="text-amber-900">소액임차인이 있으면 배당표 생성을 보류합니다. 분할매각 시 먼저 변제받은 금액도 확인하세요.</p>
+                  )}
+                </div>
+              )}
+              {showBasisBanner ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-[#b9d9d7] bg-[#e2f2f1]/60 px-3 py-1.5 text-[13px] font-medium text-[#0d5c59]">
+                  <p>
+                    {basis
+                      ? `${[
+                          basis.zone + ' 제' + basis.band + '지역',
+                          basis.since + ' 시행표',
+                          basis.law,
+                          '소액 상한 ' + formatWon(basis.threshold),
+                          '개별 최우선 한도 ' + formatWon(basis.limit),
+                          basis.scope ? '상가 적용 한도 ' + formatWon(basis.scope) : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')} · 기준일 ${resolved.date} (${resolved.label})`
+                      : `소재지와 경매 일정(배당기일 등)을 입력하면 소액임차인 보호 기준이 자동 적용됩니다.${resolved.date ? ` (기준일 ${resolved.date}, ${resolved.label})` : ''}`}
+                  </p>
+                  <button
+                    type="button"
+                    className="shrink-0 min-h-0! text-xs font-semibold text-[#137975] underline underline-offset-2"
+                    onClick={() => setOverrideOpen((open) => !open)}
+                  >
+                    {toggleLabel}
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-[#dce2e8] bg-[#f4f6f8] px-3 py-1.5 text-xs text-[#4b6086]">
+                  <p>
+                    시행령 적용 기준일:{' '}
+                    {resolved.date ? `${resolved.date} (${resolved.label})` : '경매 일정(배당기일 등) 입력 시 자동 적용'}
+                  </p>
+                  <button
+                    type="button"
+                    className="shrink-0 min-h-0! text-xs font-semibold text-[#137975] underline underline-offset-2"
+                    onClick={() => setOverrideOpen((open) => !open)}
+                  >
+                    {toggleLabel}
+                  </button>
+                </div>
+              )}
+              {overrideOpen && (
+                <div className="space-y-2 rounded-[4px] border border-[#dce2e8] bg-[#f8fafc] p-2.5">
+                  <div className="flex flex-wrap items-end gap-2.5">
+                    <div className="w-full sm:w-64">
+                      <Field
+                        label="시행령 적용 기준일 (예외 시 직접 지정)"
+                        type="date"
+                        value={rules.date}
+                        onChange={(date) => updateRules({ date })}
+                      />
+                    </div>
+                    {rules.date && (
+                      <button
+                        type="button"
+                        className={`${secondaryButton} min-h-0! py-1.5! text-xs!`}
+                        onClick={() => updateRules({ date: data.editor === 'unified' ? '' : autoResolved.date })}
+                      >
+                        {autoResolved.date ? `자동 적용(${autoResolved.date})으로 되돌리기` : '입력 지우기'}
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#4b6086]">
+                    비워 두면 배당기일 등 경매 일정으로 자동 적용됩니다. 개정 시행령 부칙·경과규정으로 다른 기준일을 적용해야 할 때만 입력하세요.
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      {showArrears && rules && (
+        <div className="space-y-2.5 border-t border-[#dce2e8] pt-2.5 text-[13px]">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field
+              label="직전 보유자 취득일"
+              type="date"
+              value={rules.previousAcquired}
+              onChange={(previousAcquired) => updateRules({ previousAcquired })}
+            />
+            {!arrears.length && (
+              <Field
+                label="직전 보유자 체납국세 인정 한도"
+                type="money"
+                value={rules.previousLimit}
+                onChange={(previousLimit) => updateRules({ previousLimit })}
+              />
+            )}
+          </div>
+          {(data.ownershipTransferDate || arrears.length > 0) && (
+            <div className="space-y-2 rounded-[4px] border border-[#dce2e8] bg-[#f4f6f8] p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong className="text-[13px] font-bold text-[#17365d]">직전 보유자 체납국세 내역</strong>
+                  {taxLimit && (
+                    <span className="rounded-[2px] border border-[#b9d9d7] bg-[#e2f2f1] px-2 py-0.5 text-xs font-semibold text-[#0d5c59]">
+                      선행 권리 {taxLimit.earliest || '없음'} · 한도 {formatWon(taxLimit.amount)}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  disabled={arrears.length >= 100}
+                  onClick={() => updateRules({ arrears: [...arrears, { date: '', amount: '', source: '' }] })}
+                >
+                  + 체납세액 추가
+                </button>
+              </div>
+              <p className="text-xs text-[#4b6086]">
+                내역이 있으면 직접 입력한 한도 대신 가장 빠른 담보권 설정일 전 법정기일의 체납국세를 합산합니다. 직전 취득 이전 설정 권리가 있으면 0원입니다.
+              </p>
+              {arrears.map((r, i) => (
+                <div key={i} className="grid items-end gap-2 md:grid-cols-[1fr_1fr_1fr_auto]">
+                  <Field
+                    label="체납국세 법정기일"
+                    type="date"
+                    value={r.date}
+                    onChange={(date) => editArrears(i, { date })}
+                  />
+                  <Field label="체납액" type="money" value={r.amount} onChange={(amount) => editArrears(i, { amount })} />
+                  <Field label="체납 자료 출처" value={r.source} onChange={(source) => editArrears(i, { source })} />
+                  <button
+                    type="button"
+                    className={secondaryButton}
+                    onClick={() => updateRules({ arrears: arrears.filter((_, k) => k !== i) })}
+                  >
+                    내역 삭제
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+type UpdateFact = (creditorId: string, claim: AuctionClaimV2, key: string, patch: Partial<Fact>) => void;
+function taxOptions(catalog: Catalog, rules?: Rules) {
+  function itemsFor(kind: TaxKind, selected?: string) {
+    const values = taxList(catalog, kind, rules?.date || '');
+    if (selected && !values.includes(selected)) values.push(selected);
+    return values;
+  }
+
+  return itemsFor;
+}
+export function TaxRows({
+  data,
+  catalog,
+  creditor,
+  updateFact,
+  addClaim,
+  onSelectClaim,
+  copyCommon,
+  onDeleteClaim,
+}: {
+  data: AuctionCaseV2;
+  catalog: Catalog;
+  creditor: AuctionCreditorV2;
+  updateFact: UpdateFact;
+  addClaim: (c: AuctionCreditorV2, k: TaxKind) => void;
+  copyCommon?: (source: AuctionClaimV2) => void;
+  onSelectClaim?: (index: number) => void;
+  onDeleteClaim?: (claimId: string) => void;
+}) {
+  const rules = data.rules;
+  const effectiveDate = resolveRuleDate(data).date;
+  const itemsFor = taxOptions(catalog, rules ? { ...rules, date: effectiveDate } : undefined);
+  const taxClaims = creditor.claims.filter((c) => c.kind === 'nationalTax' || c.kind === 'localTax');
+  return (
+    <>
+      {rules && taxClaims.length >= 2 && (
+        <div className="space-y-2 rounded-[4px] border border-[#dce2e8] bg-white p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 text-[13px] font-bold text-[#17365d]">
+              <span aria-hidden="true" className="text-[#137975]">▪</span>
+              세액별 일괄 입력 표
+            </h4>
+            <div className="flex gap-1.5">
+              <button type="button" className={secondaryButton} onClick={() => addClaim(creditor, 'nationalTax')}>
+                + 국세 추가
+              </button>
+              <button type="button" className={secondaryButton} onClick={() => addClaim(creditor, 'localTax')}>
+                + 지방세 추가
+              </button>
+            </div>
+          </div>
+          <p className="text-xs text-[#4b6086]">빈칸에 복사하면 같은 기관의 다른 세목에 납세자와 교부청구일만 채웁니다. 세목별로 내용이 같은지 확인하세요.</p>
+          <div className="overflow-auto">
+            <table className="ad-table text-left max-md:block md:whitespace-nowrap">
+              <thead className="max-md:sr-only">
+                <tr>
+                  {['세목', '법정기일', '본세', '가산금', '압류일', '교부청구일', '분류', ...(onDeleteClaim ? [''] : [])].map(
+                    (h, idx) => (
+                      <th key={h || `action-${idx}`}>{h}</th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody className="max-md:block max-md:space-y-3">
+                {creditor.claims.map(
+                  (c, i) =>
+                    (c.kind === 'nationalTax' || c.kind === 'localTax') && (
+                      <tr key={c.id} className="max-md:grid max-md:grid-cols-1">
+                        <td>
+                          <span className="block font-semibold md:hidden">{i + 1}번 세목</span>
+                          <select
+                            className="max-md:w-full rounded-[3px] border border-[#bdc6d0] bg-white px-1.5 text-[13px]"
+                            aria-label={i + 1 + '번 세목'}
+                            value={c.facts.taxItem?.value || ''}
+                            onChange={(e) =>
+                              updateFact(creditor.id, c, 'taxItem', {
+                                value: e.target.value,
+                                status: e.target.value.trim() ? 'verified' : 'unknown',
+                              })
+                            }
+                          >
+                            <option value="">{effectiveDate ? '세목 선택' : '경매 일정 입력 필요'}</option>
+                            {itemsFor(c.kind, c.facts.taxItem?.value).map((item) => (
+                              <option key={item}>{item}</option>
+                            ))}
+                          </select>
+                          {copyCommon && (c.facts.taxpayer?.value || c.facts.collectionRequestDate?.value) &&
+                            <button type="button" className="ml-2 text-xs text-[#137975] underline"
+                              title="이 기관의 다른 세목에서 비어 있는 납세자와 교부청구일만 채웁니다."
+                              onClick={()=>copyCommon(c)}>빈칸에 복사</button>}
+                          {onSelectClaim ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectClaim(i)}
+                              className="ml-1.5 text-xs font-medium text-[#137975] underline"
+                            >
+                              상세
+                            </button>
+                          ) : (
+                            <a className="ml-1.5 text-xs font-medium text-[#137975] underline" href={'#claim-' + i}>
+                              확인
+                            </a>
+                          )}
+                        </td>
+                        {[
+                          'statutoryDate',
+                          'taxPrincipal',
+                          'surcharge',
+                          'seizureDate',
+                          'collectionRequestDate',
+                        ].map((k) => {
+                          const money = k === 'taxPrincipal' || k === 'surcharge';
+                          return (
+                            <td key={k}>
+                              <span className="block md:hidden">{claimFields[c.kind].find(f => f.key === k)?.label}</span>
+                              {money ? (
+                                <div className="w-full whitespace-normal md:w-36">
+                                  <MoneyInput ariaLabel={i + 1 + '번 ' + claimFields[c.kind].find(f=>f.key===k)?.label}
+                                    value={c.facts[k]?.value || ''}
+                                    onChange={(value)=>updateFact(creditor.id,c,k,{value})} />
+                                </div>
+                              ) : (
+                                <input aria-label={i + 1 + '번 ' + claimFields[c.kind].find(f=>f.key===k)?.label}
+                                  className="w-full md:w-32 rounded-[3px] border border-[#bdc6d0] bg-white px-1.5 text-[13px]"
+                                  type="date" value={c.facts[k]?.value || ''}
+                                  onChange={e=>updateFact(creditor.id,c,k,{value:e.target.value})} />
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td className="text-xs font-medium text-[#17365d]">
+                          <span className="md:hidden">분류 </span>
+                          {
+                            {
+                              unknown: '검토',
+                              ordinary: '일반조세',
+                              candidate:
+                                c.facts.propertyTax?.status === 'verified'
+                                  ? c.facts.propertyTax.value === 'yes'
+                                    ? '당해세'
+                                    : '일반조세'
+                                  : '당해세 후보',
+                            }[
+                              classifyTax(
+                                c.kind,
+                                c.facts.taxItem?.value || '',
+                                effectiveDate,
+                                catalog,
+                              )
+                            ]
+                          }
+                        </td>
+                        {onDeleteClaim && (
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteClaim(c.id)}
+                              className="min-h-0! text-xs font-medium text-rose-700 hover:underline"
+                            >
+                              삭제
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+export function CaseFacts({
+  data,
+  catalog,
+  creditor,
+  claim,
+  updateFact,
+  fieldsOverride,
+  leadingEssential,
+}: {
+  data: AuctionCaseV2;
+  catalog: Catalog;
+  creditor: AuctionCreditorV2;
+  claim: AuctionClaimV2;
+  updateFact: UpdateFact;
+  fieldsOverride?: readonly FieldDefinition[];
+  leadingEssential?: ReactNode;
+}) {
+  const rules = data.rules;
+  const effectiveDate = resolveRuleDate(data).date;
+  const itemsFor = taxOptions(catalog, rules ? { ...rules, date: effectiveDate } : undefined);
+  const rawFields =
+    fieldsOverride ??
+    (data.editor === 'unified' ? intakeFields : claimFields)[claim.kind].filter((d) =>
+      rules
+        ? !['uniformLimits', 'smallThreshold', 'smallLimit', 'commercialLimit'].includes(d.key)
+        : !['period', 'seizureKind', 'delayTitle', 'wageEvidence', 'employerConfirmed', 'residential'].includes(d.key),
+    );
+  const seizure = seizureContext(data,claim);
+  const filteredFields = rawFields
+    .filter((definition) => {
+      if (seizureFields.some(f=>f.key===definition.key)) {
+        if (claim.facts[definition.key]?.value) return true;
+        if (!seizure.early && !seizure.entered) return false;
+        if (definition.key==='requestedLater') return seizure.timely && Number(claim.facts.laterArrears?.value)>0;
+      }
+      if (claim.kind === 'nationalTax' || claim.kind === 'localTax') {
+        if (definition.key === 'surchargeClaimed') return Number(claim.facts.surcharge?.value) > 0;
+        if (definition.key === 'seizureDate') {
+          const kindVal = claim.facts.seizureKind?.value || '';
+          return kindVal === 'first' || kindVal === 'join' || !!claim.facts.seizureDate?.value;
+        }
+        if (definition.key === 'propertyTax') {
+          const cls = classifyTax(claim.kind, claim.facts.taxItem?.value || '', effectiveDate, catalog);
+          if (cls === 'ordinary' && !claim.facts.propertyTax?.value) return false;
+        }
+      }
+      if (definition.key === 'fixedDateIssuer') return !!claim.facts.fixedDate?.value;
+      if (['leaseExtinguished', 'preservedUntilRegistration'].includes(definition.key))
+        return Boolean(claim.facts.leaseRegistrationDate?.value || claim.facts[definition.key]?.value);
+      if (claim.kind === 'pledgeSubrogation') {
+        const subType = claim.facts.subType?.value || '';
+        if (['securedAmount', 'maximumAmount'].includes(definition.key))
+          return subType === 'pledge' || Boolean(claim.facts[definition.key]?.value);
+        if (['subrogatedAmount', 'subrogatedDate'].includes(definition.key))
+          return subType === 'fullSubrogation' || subType === 'partialSubrogation' || Boolean(claim.facts[definition.key]?.value);
+        if (definition.key === 'priorityAgreement')
+          return subType === 'partialSubrogation' || Boolean(claim.facts.priorityAgreement?.value);
+      }
+      return true;
+    })
+    .map((definition) => {
+      if (
+        (claim.kind === 'housingTenant' || claim.kind === 'commercialTenant') &&
+        ['possessionMaintained', 'registrationMaintained'].includes(definition.key) &&
+        Boolean(claim.facts.leaseRegistrationDate?.value)
+      ) {
+        return { ...definition, label: `${definition.label} (선택)` };
+      }
+      if (claim.kind === 'pledgeSubrogation' && definition.key === 'parentClaimId') {
+        const mortgages = data.creditors.flatMap((owner, ownerIndex) =>
+          owner.claims
+            .filter((q) => q.kind === 'mortgage')
+            .map((q) => ({
+              value: makeParentRef(owner.id, q.id),
+              label: `${owner.name.trim() || `채권자 ${ownerIndex + 1}`} · ${q.facts.mortgageType?.value === 'ordinary' ? '저당권' : '근저당권'} (${q.facts.registrationDate?.value || '등기일 미입력'})`,
+            })),
+        );
+        const currentParent = claim.facts.parentClaimId?.value || '';
+        const options =
+          currentParent && !mortgages.some((m) => m.value === currentParent)
+            ? [{ value: '', label: '원 담보권 선택' }, ...mortgages, { value: currentParent, label: currentParent }]
+            : [{ value: '', label: '원 담보권 선택' }, ...mortgages];
+        return { ...definition, type: 'choice' as const, options };
+      }
+      return rules && definition.key === 'taxItem' && (claim.kind === 'nationalTax' || claim.kind === 'localTax')
+        ? {
+            ...definition,
+            type: 'choice' as const,
+            options: [
+              { value: '', label: effectiveDate ? '세목 선택' : '경매 일정 입력 필요' },
+              ...itemsFor(claim.kind, claim.facts.taxItem?.value).map((value) => ({ value, label: value })),
+            ],
+          }
+        : definition;
+    });
+
+  const missingLabels = useContext(MissingLabels);
+  const { essential, advanced } = splitEssentialAndAdvanced(claim.kind, filteredFields);
+  const hasMissingInAdvanced = advanced.some((def) => missingLabels.includes(def.label));
+  const linkedParent =
+    claim.kind === 'pledgeSubrogation' ? findParentMortgage(data, claim.facts.parentClaimId?.value || '') : undefined;
+
+  return (
+    <div className="space-y-3">
+      {linkedParent && linkedParent.claim.facts.partialTransfer?.value !== 'yes' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          <span>연결된 원 담보권의 &apos;일부 이전·질권 부기등기&apos;가 &apos;예&apos;로 설정되어 있지 않습니다.</span>
+          <button
+            type="button"
+            className={`${secondaryButton} min-h-0! py-1! text-xs!`}
+            onClick={() =>
+              updateFact(linkedParent.creditor.id, linkedParent.claim, 'partialTransfer', {
+                value: 'yes',
+                status: 'verified',
+              })
+            }
+          >
+            원 담보권 &apos;예&apos;로 자동 변경
+          </button>
+        </div>
+      )}
+      {seizure.early && data.editor === 'unified' && (
+        <p className="text-xs text-[#17365d]">
+          개시 전 압류입니다. 교부청구가 없으면 교부청구일과 청구액을 비워 두세요. 종기 내 청구가 없거나 압류 당시 체납분도 함께 반영하려면 체납분과 추가 발생분을 구분하고 증빙을 입력하세요.
+        </p>
+      )}
+      {(leadingEssential || essential.length > 0) && (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {leadingEssential}
+          {essential.map((definition) => (
+            <FactField
+              key={definition.key}
+              definition={definition}
+              fact={claim.facts[definition.key]}
+              onChange={(patch) => updateFact(creditor.id, claim, definition.key, patch)}
+            />
+          ))}
+        </div>
+      )}
+      {advanced.length > 0 && (
+        <details
+          open={hasMissingInAdvanced || undefined}
+          className="rounded-[4px] border border-[#dce2e8] bg-[#f8fafb] px-3 py-2"
+        >
+          <summary className="cursor-pointer text-xs font-medium text-[#4b6086]">
+            추가 자료 및 예외 요건
+          </summary>
+          <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {advanced.map((definition) => (
+              <FactField
+                key={definition.key}
+                definition={definition}
+                fact={claim.facts[definition.key]}
+                onChange={(patch) => updateFact(creditor.id, claim, definition.key, patch)}
+              />
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}

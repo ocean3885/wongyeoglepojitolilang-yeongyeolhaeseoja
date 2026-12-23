@@ -1,8 +1,74 @@
-# What a project can make again, and nobody needs to keep.
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Testing
+/coverage
+
+# Next.js
+/.next/
+/out/
+
+# Production
+/build
+
+# Misc
+.DS_Store
+Thumbs.db
+*.pem
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.log
+
+# Env files
+.env*
+!.env.example
+
+# Vercel
+.vercel
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Editor directories and files
+.idea
+.vscode
+*.swp
+*.swo
+
+# Project specific
+/temp_parsing/
+/temp/
+
+/venv/
+/deploy/
+# Python validation artifacts
+__pycache__/
+*.py[cod]
+
+# Workspace defaults
 node_modules/
 .venv/
 venv/
-__pycache__/
 target/
 vendor/
 .gradle/
@@ -10,5 +76,3 @@ DerivedData/
 .next/cache/
 .turbo/
 .cache/
-.DS_Store
-*.log
