@@ -412,6 +412,18 @@
       "created_at": "2026-12-23T01:47:22.415Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "ff8a53e7-2075-486a-af62-d57eed69d39f",
+      "role": "agent",
+      "content": "4단계(동일 채권자 복수 근저당 개별 등기 열 처리 — 사례 9) 코드·UI·테스트·문서 반영을 마치고 경매배당 테스트·안정성 1,020건·`lint`·`build` 검증을 실행 중입니다. 완료되는 대로 최종 결과를 정리해 드리겠습니다.\n신규 테스트의 매각허가결정일 및 신고원금 픽스처 값을 맞춰 보정한 뒤, 경매배당 전체 테스트·안정성 1,020건·`lint`·`build` 검증을 재실행 중입니다. 완료되는 대로 결과를 정리해 드리겠습니다.\n4단계(동일 채권자 복수 근저당 개별 등기 열 처리 — 사례 9)를 완료하고 검증을 마쳤습니다. 이로써 계획했던 **단기 항목 보완 0~4단계(사례 8·17, 15, 18, 9)**가 모두 완료되었습니다.\n\n### 4단계 변경 사항 요약\n\n- **복수 담보권 중복 판정 정교화**\n  - [src/lib/auction/claims.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/lib/auction/claims.ts): 통합 입력(`!extra`)에서 동일 채권자의 복수 `mortgage`에 대해 설정등기일·접수번호가 명백히 구분(`distinctRegistration`)되고 피담보원금(`securedPrincipal`)·신고원금(`claimedPrincipal`)이 중복되지 않으면 `debtKey` 없이도 개별 등기 열로 배당.\n  - 동일 등기(같은 날 + 접수번호 미입력/동일) 또는 동일 원금(복붙 이중 배당 위험)은 계속 보류하며, 실제 별개 대출이면 `채권 식별번호(debtKey)`로 즉시 구분 가능.\n- **UI 보완**\n  - [src/app/auction-distribution/MortgageReview.tsx](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/MortgageReview.tsx): `hasSameDayOtherClaim` 자기 자신 제외 비교를 객체 동일성(`other !== reviewClaim && other !== claim`)으로 보완하고, 동일 채권자에 담보권이 2건 이상일 때 개별 등기 열 배당·원금 중복 주의 안내 배너 추가.\n- **테스트·문서**\n  - [tests/auction-plans.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-plans.test.cjs): 사례 9 재원(`296,088,626원`) 기준 동일 채권자 5건 개별 근저당 등기(동일자 접수번호 `101`/`102` 포함) 순차 배당, `0원` 후순위 2건 HWPX 열 제외, 총수령액 합계 및 입력 순서 역전 일치 테스트 추가.\n  - [tests/auction-c3.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-c3.test.cjs): 별개 등기·별개 원금 허용 및 V3 저장 왕복, 동일일자 접수번호 누락 보류, 동일 피담보원금 보류, `debtKey` 상이 시 허용·동일 시 보류 경계 테스트 추가.\n  - [docs/auction-plan-regression.md](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/docs/auction-plan-regression.md): 사례 9 검증 범위 갱신.\n- **DB 변경**: 없음.\n\n### 검증 결과\n- 경매배당 관련 테스트 7개 파일(`mortgage-review`, `auction-plans`, `auction-distribution-sheet`, `auction-c2`, `auction-c3`, `distribution-analysis`, `auction-stability` 1,020건): **242건 전원 통과**\n- `npm run lint`: 통과 (오류 0건)\n- `npm run build`: 통과 (TypeScript 및 33개 라우트 빌드 성공)\n\n변경된 화면은 아래 링크에서 확인하실 수 있습니다.\nhttps://antigravity.luch.dev/site/4c252ba1-da44-4240-a46f-7914dc3e1dbe/29d99af79daae3d631ef4792/\n\n다음으로 **전체 `npm test` 최종 점검 + 문서/배포 가이드 정리(3순위 Quick Win)**를 진행할까요, 아니면 **중기 항목(공유지분·복수 배당재단 설계)**으로 넘어갈까요?",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "7338aec2-fca2-4358-bcb6-c055df6961cb",
+      "created_at": "2026-12-23T01:52:07.640Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
