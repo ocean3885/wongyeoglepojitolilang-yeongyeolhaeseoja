@@ -544,6 +544,18 @@
       "created_at": "2026-12-23T02:27:57.023Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "42d07920-fed4-4a8d-86f9-9d8f8eb75ccc",
+      "role": "user",
+      "content": "오늘 작업분만 옮기는 방법을 진행하겠습니다.",
+      "status": "pending",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-23T02:33:10.937Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
