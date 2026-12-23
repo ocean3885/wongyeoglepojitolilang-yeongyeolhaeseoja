@@ -919,6 +919,19 @@ export default function AuctionDistributionIntake() {
               <div className="mt-3 [&_textarea]:min-h-24">
                 <Field type="memo" label="부동산의 표시 (별지)" placeholder="물건별 소재지, 지번, 면적, 건물 내역 등을 입력하세요." value={data.propertyLabel} onChange={v => updateCase('propertyLabel', v)} />
               </div>
+              <div className="mt-3 [&_textarea]:min-h-20">
+                <Field
+                  type="memo"
+                  label="배당표 각주 · 통지 메모 (별지 · 선택)"
+                  placeholder="예) 2026.04.29. 서민금융진흥원, 잉여금 채권가압류, 13,163,822원 통지 접수 / 공과금 세부 내역 등"
+                  maxLength={2000}
+                  value={data.distributionNotes ?? ''}
+                  onChange={v => updateCase('distributionNotes', v)}
+                />
+                <p className="mt-1 text-xs text-[#4b6086]">
+                  배당액 계산에는 영향을 주지 않으며, 배당표 미리보기와 HWPX의 배당표 보충 명세 별지에 그대로 출력됩니다.
+                </p>
+              </div>
               <p className="mt-3 text-xs text-[#4b6086]">위 기타 배당재원 합계에 포함된 금액만 구분해 입력하세요. 차액은 기타(미분류)로 표시됩니다.</p>
               <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {fundLabels.map((label,i) => <Field key={label} type="money" label={label} value={data.fundDetails?.[i] ?? ''}

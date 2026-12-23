@@ -214,7 +214,7 @@ export type AuctionCaseV2 = {
   rules?: Rules;
   exampleNumber?: 1 | 3;
   court: string; caseNumber: string; auctionType: '' | 'compulsory' | 'security'; applicantName: string;
-  auctionDivision?: string; fundDetails?: string[];
+  auctionDivision?: string; fundDetails?: string[]; distributionNotes?: string;
   propertyLabel: string; location: string; buildingType: '' | 'housing' | 'commercial' | 'other';
   ownerName: string; debtorName: string; previousOwnerName: string; ownershipTransferDate: string;
   coOwned: '' | 'yes' | 'no'; shareDetails: string;
@@ -284,6 +284,8 @@ function validateShape(value: unknown, live: boolean): boolean {
   if (data.version !== 2 ||
     (data.tenantFundNeedsSplit !== undefined && typeof data.tenantFundNeedsSplit !== 'boolean') ||
     (data.auctionDivision !== undefined && !validText(data.auctionDivision, 20)) ||
+    (data.distributionNotes !== undefined &&
+      (!validText(data.distributionNotes, 2000) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(data.distributionNotes))) ||
     (data.fundDetails !== undefined && (!Array.isArray(data.fundDetails) || data.fundDetails.length !== 4 || !data.fundDetails.every(validMoney))) ||
     (data.priorityDate !== undefined && !validDate(data.priorityDate)) ||
     (data.priorityRegion !== undefined && !has(['', '1', '2', '3', '4', 'manual'], data.priorityRegion)) ||

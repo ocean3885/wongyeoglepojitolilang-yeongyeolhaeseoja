@@ -112,6 +112,12 @@ export function DistributionReport({ data, result, showDraft, edit, navigate }: 
         <p>집행비용 {formatWon(result.cost)} 포함 총 재원 {formatWon(result.proceeds)} · 제외 {excluded}건</p>
         {draft.remainder > 0n && <p className="text-xs text-[#4b6086]">{surplusNotice}</p>}
       </div>
+      {data.distributionNotes?.trim() && (
+        <div className="rounded-[4px] border border-amber-200 bg-amber-50/70 p-3 text-xs leading-5 text-amber-950">
+          <p className="font-semibold">배당표 각주 · 통지 사항 (배당표 보충 명세 별지 출력)</p>
+          <p className="mt-1 whitespace-pre-line">{data.distributionNotes.trim()}</p>
+        </div>
+      )}
       {entries.creditors.some(e => e.original.derivativeKind === 'pledge' && e.row.claimKey !== e.original.claimKey) && (
         <p className="text-xs leading-5 text-[#4b6086]">
           원 근저당권의 배당액을 질권자와 근저당권자에게 나누어 표시했습니다. 표의 순위는 수령 순서이며 원래 담보권 순위는 계산 근거에서 확인할 수 있습니다.

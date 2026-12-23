@@ -130,6 +130,14 @@ export function distributionPages(data: AuctionCaseV2, result: AuctionReview): S
   if (draft.rows.some(p => p.paid && (p.derivativeKind || p.substitute || p.agency || p.recipient))) {
     notes.push('실제 수령인별 예상 지급액 (공탁액 제외)', ...(draft.payouts ?? []).map(p => p.name + '   ' + amount(p.amount) + '원'));
   }
+  const userNotes = (data.distributionNotes ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (userNotes.length) {
+    notes.push('배당표 각주 · 통지 사항', ...userNotes);
+  }
   const annex = (title: string, content: string) => {
     const lines = wrap(content, 72);
     for (let i=0; i<lines.length; i+=32) pages.push({ title: title + (i ? ' (계속)' : ''), reference, lines:lines.slice(i,i+32) });
