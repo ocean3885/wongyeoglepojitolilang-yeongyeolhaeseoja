@@ -32,7 +32,8 @@ test('모든 사례의 배당표와 HWPX는 같은 채권 순서와 연속 잔�
         ...(r.paid > sub ? [{ ...r, paid: r.paid - sub }] : []),
       ];
     });
-    assert.equal(tables.length, Math.max(1, Math.ceil((paidRows.length + Number(result.draft.remainder > 0n)) / 3)));
+    const surplusCount = result.draft.remainder > 0n ? (data.surplusRecipients?.length || 1) : 0;
+    assert.equal(tables.length, Math.max(1, Math.ceil((paidRows.length + surplusCount) / 3)));
     let rest = result.available;
     paidRows.forEach((row,i) => {
       const rows = tables[Math.floor(i / 3)].table.rows;
@@ -49,6 +50,27 @@ test('모든 사례의 배당표와 HWPX는 같은 채권 순서와 연속 잔�
     assert.match(xml,/부동산의 표시/);
     assert.equal((xml.match(/pageBreak="1"/g)||[]).length,pages.length-1);
     if (id === 123) assert.match(xml,/보증기관\s+20,000,000원/);
+    if (id === 124) {
+      assert.match(xml,/10,000,000/);
+      assert.match(xml,/건강·요양보험 4,500,000원/);
+    }
+    if (id === 125) {
+      assert.match(xml,/채무자겸소유자\(잉여금\)/);
+      assert.match(xml,/서민금융진흥원, 잉여금 채권가압류, 12,000,000원/);
+    }
+    if (id === 126) {
+      assert.equal(tables.length, 2);
+      assert.match(xml,/한정상속인 갑/);
+      assert.match(xml,/한정상속인 을/);
+      assert.match(xml,/30,000,000/);
+      assert.match(xml,/20,000,000/);
+    }
+    if (id === 127) {
+      assert.equal(tables.length, 1);
+      assert.match(xml,/2020\.05\.04\.제101호/);
+      assert.match(xml,/2020\.05\.04\.제102호/);
+      assert.doesNotMatch(xml,/2022\.06\.15/);
+    }
   }
 });
 
