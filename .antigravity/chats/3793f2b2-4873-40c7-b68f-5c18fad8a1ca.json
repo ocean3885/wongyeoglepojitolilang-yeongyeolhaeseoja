@@ -460,6 +460,18 @@
       "created_at": "2026-12-23T02:06:06.657Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "d6ab6387-d6b8-4b50-8e5d-570ee24f520e",
+      "role": "agent",
+      "content": "최근 추가한 4가지 기능(일반 저당권 미등기 이자 제외, 배당표 각주·통지 메모, 한정상속인 복수 잉여금 분배, 동일 채권자 복수 근저당 개별 열)을 바로 불러와 확인할 수 있는 연습 사례 4건(`24`~`27`번)을 추가했습니다. 현재 관련 테스트·`lint`·`build` 검증을 실행 중입니다. 완료되면 바로 안내드리겠습니다.\n경매배당 **연습 사례** 목록에 최근 추가한 4가지 기능을 바로 열어볼 수 있는 **확장 · 최근 추가 사례(`24`~`27`번)** 4건을 추가하고 검증을 마쳤습니다.\n\n### 추가된 연습 사례 (`경매배당 → 연습 사례 → 확장 · 최근 추가 사례`)\n- **24 · 일반 저당권 미등기 이자 제외** (`124`): 등기 원금 1,000만 원·미등기 약정이자 200만 원 일반 저당권(`1,000만 원` 100%) + 후순위 공과금(`500만 원` 62.5%) + 공과금 세부 내역 보충 명세 별지. 이자 등기 여부를 직접 바꿔 보며 배당 변동 확인 가능.\n- **25 · 배당표 각주·잉여금 가압류 통지** (`125`): 근저당 7,000만 원 + 신청채권자 1,000만 원 + 채무자겸소유자 잉여금 1,000만 원 + `서민금융진흥원, 잉여금 채권가압류, 12,000,000원` 통지 메모(초안 안내 및 `배당표 보충 명세` 별지·HWPX 출력).\n- **26 · 한정상속인 복수 잉여금 분배** (`126`): 당해세 500만 원 + 근저당 1,500만 원 + 남은 잉여금 5,000만 원을 `한정상속인 갑(3/5 · 3,000만 원)`·`한정상속인 을(2/5 · 2,000만 원)` 2열로 분배 및 2쪽 HWPX 자동 분할.\n- **27 · 동일 채권자 복수 근저당 개별 열** (`127`): 단일 채권자 `신한은행`의 근저당권 4건(동일자 접수번호 `101`/`102` 포함)을 `debtKey` 없이 개별 등기 열로 순차 배당(`9,000만`·`8,000만`·`8,000만`, 4번 등기 `0원` HWPX 제외).\n\n### 수정 파일\n- [src/lib/auction/rules.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/lib/auction/rules.ts), [src/lib/auction/examples.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/lib/auction/examples.ts), [src/lib/auction/verification.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/lib/auction/verification.ts)\n- [src/app/auction-distribution/Practice.tsx](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/Practice.tsx)\n- [tests/auction-unified-intake.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-unified-intake.test.cjs), [tests/auction-distribution-sheet.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-distribution-sheet.test.cjs)\n\n### 검증 결과\n- 경매배당 연습·저장·배당표·기준표·회귀 테스트 6개 파일: **155건 전원 통과**\n- `npm run lint`: 통과 (오류 0건)\n- `npm run build`: 통과 (TypeScript 및 33개 라우트 빌드 성공)\n\n아래 링크에서 `경매배당` 메뉴 → 상단 `연습 사례` 버튼으로 바로 확인해 보실 수 있습니다.\nhttps://antigravity.luch.dev/site/4c252ba1-da44-4240-a46f-7914dc3e1dbe/29d99af79daae3d631ef4792/",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "dbb8c4c3-84e3-4523-b3e8-9427c77e5d97",
+      "created_at": "2026-12-23T02:10:20.018Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
