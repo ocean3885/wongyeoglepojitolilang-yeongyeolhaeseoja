@@ -12,6 +12,7 @@ import { LessonList, LessonReview } from './Practice';
 import { lessonNumber, newRules, region, zones, type Example } from '@/lib/auction/rules';
 import { claimList, copyClaim, removeClaim, renameClaim, taxItem } from './claimEditor';
 import { findParentMortgage, linkedDerivatives } from '@/lib/auction/derivative';
+import { evaluateSurplusShares } from '@/lib/auction/surplus';
 import { intakeSave, readIntakeRecord, newIntake, stripSample, type StoredReport } from '@/lib/auction/intake';
 import { CaseBasis, CaseFacts, TaxRows, useCaseReview } from './CaseBasis';
 
@@ -606,7 +607,8 @@ export default function AuctionDistributionIntake() {
   const ownershipOpen = !!(
     data.previousOwnerName ||
     data.ownershipTransferDate ||
-    data.rules?.arrears?.length
+    data.rules?.arrears?.length ||
+    data.surplusRecipients?.length
   );
 
   return (
@@ -964,6 +966,108 @@ export default function AuctionDistributionIntake() {
                     onChange={(value) => updateCase('ownershipTransferDate', value)}
                   />
                 </div>
+                {(() => {
+                  const recipients = data.surplusRecipients ?? [];
+                  const shareCheck = evaluateSurplusShares(recipients);
+                  const updateRecipient = (
+                    index: number,
+                    patch: Partial<NonNullable<AuctionCaseV2['surplusRecipients']>[number]>,
+                  ) => {
+                    updateCase(
+                      'surplusRecipients',
+                      recipients.map((item, k) => (k === index ? { ...item, ...patch } : item)),
+                    );
+                  };
+                  return (
+                    <div className="space-y-2 border-t border-[#dce2e8] pt-2.5 text-[13px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="text-[13px] font-bold text-[#17365d]">
+                            잉여금 복수 귀속자 (한정상속인·공동상속인 등 · 선택)
+                          </strong>
+                          {shareCheck.kind === 'valid' && (
+                            <span className="rounded-[2px] border border-[#b9d9d7] bg-[#e2f2f1] px-2 py-0.5 text-xs font-semibold text-[#0d5c59]">
+                              지분 합계 100% 확인
+                            </span>
+                          )}
+                          {shareCheck.kind === 'invalid' && (
+                            <span className="rounded-[2px] border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                              {shareCheck.issue}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className={secondaryButton}
+                          disabled={recipients.length >= 50}
+                          onClick={() =>
+                            updateCase('surplusRecipients', [
+                              ...recipients,
+                              {
+                                id: crypto.randomUUID(),
+                                name: '',
+                                shareNumerator: '',
+                                shareDenominator: '',
+                                role: '한정상속인(잉여금)',
+                              },
+                            ])
+                          }
+                        >
+                          + 귀속자 추가
+                        </button>
+                      </div>
+                      <p className="text-xs text-[#4b6086]">
+                        단독 소유 재단 배당 후 남은 잉여금을 여러 귀속자에게 지분(분자/분모)으로 나눌 때만 입력하세요. 비워 두면 현재 소유자 단독 귀속으로 표시됩니다.
+                      </p>
+                      {recipients.map((item, idx) => (
+                        <div key={item.id} className="grid items-end gap-2 rounded-[4px] border border-[#dce2e8] bg-[#f8fafc] p-2.5 md:grid-cols-[1.2fr_0.7fr_0.7fr_1.3fr_auto]">
+                          <Field
+                            label="귀속자명"
+                            placeholder="예) 상속인 갑"
+                            maxLength={200}
+                            value={item.name}
+                            onChange={(name) => updateRecipient(idx, { name })}
+                          />
+                          <Field
+                            label="지분 분자"
+                            placeholder="예) 3"
+                            maxLength={10}
+                            value={item.shareNumerator}
+                            onChange={(shareNumerator) =>
+                              updateRecipient(idx, { shareNumerator: shareNumerator.replace(/[^0-9]/g, '') })
+                            }
+                          />
+                          <Field
+                            label="지분 분모"
+                            placeholder="예) 5"
+                            maxLength={10}
+                            value={item.shareDenominator}
+                            onChange={(shareDenominator) =>
+                              updateRecipient(idx, { shareDenominator: shareDenominator.replace(/[^0-9]/g, '') })
+                            }
+                          />
+                          <Field
+                            label="배당이유 표기 (선택)"
+                            placeholder="한정상속인(잉여금)"
+                            maxLength={100}
+                            value={item.role ?? ''}
+                            onChange={(role) => updateRecipient(idx, { role })}
+                          />
+                          <button
+                            type="button"
+                            className={secondaryButton}
+                            onClick={() => {
+                              const next = recipients.filter((_, k) => k !== idx);
+                              updateCase('surplusRecipients', next.length ? next : undefined);
+                            }}
+                          >
+                            삭제
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
                 <CaseBasis data={data} updateCase={updateCase} review={review} frozen={frozen} section="arrears" />
               </div>
             </details>

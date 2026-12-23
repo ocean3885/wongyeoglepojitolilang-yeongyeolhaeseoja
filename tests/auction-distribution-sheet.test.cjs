@@ -304,3 +304,83 @@ test('배당표 각주·통지 메모는 계산액을 바꾸지 않고 저장 �
   data.distributionNotes = '잘못된\u0000문자';
   assert.equal(intakeSave(data, 1), undefined);
 });
+
+test('복수 잉여금 귀속자는 원 단위 안분·연속 잔액·저장 왕복을 보존하고 지분 오류와 공유지분은 보류한다', () => {
+  const { intakeSave, readIntakeRecord } = load('src/lib/auction/intake.ts');
+  const { prepareSave } = load('src/lib/auction/storage.ts');
+  const data = practice(101);
+  data.salePrice = '100000100';
+  data.surplusRecipients = [
+    { id: 'r1', name: '상속인 갑', shareNumerator: '1', shareDenominator: '3', role: '한정상속인(잉여금)' },
+    { id: 'r2', name: '상속인 을', shareNumerator: '1', shareDenominator: '3', role: '한정상속인(잉여금)' },
+    { id: 'r3', name: '상속인 병', shareNumerator: '1', shareDenominator: '3' },
+  ];
+  const saved = prepareSave(intakeSave(data, 1));
+  assert.ok(saved);
+  const opened = prepareCaseForReview(readIntakeRecord(JSON.parse(JSON.stringify(saved))).data);
+  const result = reviewDistribution(opened);
+  assert.ok(result.draft, result.issues.join('\n'));
+  const pages = distributionPages(opened, result);
+  const tables = pages.filter(p => 'table' in p);
+  assert.equal(tables.length, 2);
+  const cols = [];
+  for (const { table } of tables) {
+    const band = label => table.rows.find(r => r.cells.some(c => c.text === label)).cells.slice(-3);
+    for (let i = 0; i < 3; i++) {
+      if (!band('채 권 자')[i].text) continue;
+      cols.push({
+        name: band('채 권 자')[i].text,
+        rank: band('배 당 순 위')[i].text,
+        paid: band('배 당 액')[i].text,
+        remaining: band('잔 여 액')[i].text,
+        percent: band('배 당 비 율')[i].text,
+      });
+    }
+  }
+  const surplusCols = cols.slice(-3);
+  assert.deepEqual(surplusCols, [
+    { name: '상속인 갑', rank: '3', paid: '6,666,700', remaining: '13,333,400', percent: '100 %' },
+    { name: '상속인 을', rank: '3', paid: '6,666,700', remaining: '6,666,700', percent: '100 %' },
+    { name: '상속인 병', rank: '3', paid: '6,666,700', remaining: '0', percent: '100 %' },
+  ]);
+
+  // 100원 잉여금의 1/3씩 분배 시 34/33/33원 단수 확인
+  const odd = structuredClone(data);
+  odd.salePrice = '80000100';
+  const oddPrepared = prepareCaseForReview(odd);
+  const oddResult = reviewDistribution(oddPrepared);
+  const { distributionEntries } = load('src/app/auction-distribution/distributionEntries.ts');
+  const { surpluses } = distributionEntries(oddPrepared, oddResult);
+  assert.deepEqual(surpluses.map(s => [s.name, s.amount, s.balance]), [
+    ['상속인 갑', 34n, 66n],
+    ['상속인 을', 33n, 33n],
+    ['상속인 병', 33n, 0n],
+  ]);
+
+  // 지분 합계가 1이 아니면 보류
+  const badSum = structuredClone(data);
+  badSum.surplusRecipients[2].shareNumerator = '2';
+  const badReview = reviewDistribution(prepareCaseForReview(badSum));
+  assert.equal(badReview.draft, undefined);
+  assert.match(badReview.issues.join('\n'), /지분 합계가 1/);
+
+  // 공유지분 경매는 여전히 보류
+  const coOwned = structuredClone(data);
+  coOwned.coOwned = 'yes';
+  const coReview = reviewDistribution(prepareCaseForReview(coOwned));
+  assert.equal(coReview.draft, undefined);
+  assert.match(coReview.issues.join('\n'), /공유지분/);
+
+  // 잉여금 0원일 때는 잉여금 열을 추가하지 않음
+  const zeroRem = structuredClone(data);
+  zeroRem.salePrice = '80000000';
+  const zeroPrepared = prepareCaseForReview(zeroRem);
+  const zeroResult = reviewDistribution(zeroPrepared);
+  assert.equal(zeroResult.draft.remainder, 0n);
+  assert.deepEqual(distributionEntries(zeroPrepared, zeroResult).surpluses, []);
+
+  // 스키마 검증: 0 분모 거부
+  const zeroDen = structuredClone(data);
+  zeroDen.surplusRecipients[0].shareDenominator = '0';
+  assert.equal(intakeSave(zeroDen, 1), undefined);
+});

@@ -337,11 +337,19 @@ test('구조 미지원 14 · 단일 재원 가정에서 목록 1 가압류 과�
   }]);
 });
 
-test('구조 미지원 18 · 한정상속인 2명 대신 소유자 잉여금 한 칸', () => {
-  const { p, columns } = sheet(18);
-  const [tax, mortgage, first, second] = p.rows;
-  assert.equal(first.paid + second.paid, mortgage.remaining);
-  assert.deepEqual(columns, [expected(tax), expected(mortgage), {
+test('조건부 일치 18 · 복수 잉여금 귀속자(한정상속인 3/5·2/5) 원본 4칸 및 2쪽 HWPX 일치', () => {
+  const { p, columns, text } = sheet(18);
+  assert.deepEqual(columns, p.rows.map(expected));
+  assert.equal((text.match(/<hp:tbl /g) || []).length, 2);
+  assert.match(text, /한정상속인\(잉여금\)/);
+  assert.ok(text.includes('37,899,843'));
+  assert.ok(text.includes('25,266,562'));
+
+  const single = sheet(18, (d) => {
+    delete d.surplusRecipients;
+  });
+  const [tax, mortgage, first] = p.rows;
+  assert.deepEqual(single.columns, [expected(tax), expected(mortgage), {
     ...expected(first), label: '갑', principal: money(mortgage.remaining), total: money(mortgage.remaining),
     paid: money(mortgage.remaining), remaining: '0',
   }]);

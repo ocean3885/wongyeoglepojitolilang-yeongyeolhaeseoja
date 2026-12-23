@@ -129,6 +129,14 @@ function planInput(plan) {
     salePrice: String(plan.sale), fundDetails: funds.map(String),
     otherProceeds: String(funds.reduce((a, b) => a + b)), enforcementCost: String(plan.executionCost),
     ...([15, 17].includes(plan.id) && plan.noteSummary ? { distributionNotes: plan.noteSummary } : {}),
+    ...(plan.id === 18
+      ? {
+          surplusRecipients: [
+            { id: 's1', name: '60%', shareNumerator: '3', shareDenominator: '5', role: '한정상속인(잉여금)' },
+            { id: 's2', name: '40%', shareNumerator: '2', shareDenominator: '5', role: '한정상속인(잉여금)' },
+          ],
+        }
+      : {}),
   });
   data.rules.zone = 'other';
   data.rules.approval = '2026-04-01';
