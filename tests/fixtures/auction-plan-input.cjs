@@ -26,6 +26,7 @@ function planInput(plan) {
       registrationDate, mortgageType: ordinary ? 'ordinary' : 'maximum',
       maximumAmount: ordinary ? undefined : String(r.maximum),
       registeredPrincipal: ordinary ? String(r.maximum) : undefined,
+      ...(ordinary && r.interest ? { interestRegistered: 'no' } : {}),
       securedPrincipal: principal, contractInterest: String(r.interest), delayInterest: '0', penalty: '0',
       ownAuction: own ? 'yes' : 'no', partialTransfer: pledge ? 'yes' : 'no',
       ...(own && { scope: r.interest ? 'interest' : 'principal', requestedPrincipal: principal }),

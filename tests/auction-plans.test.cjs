@@ -262,17 +262,42 @@ for (const id of [8, 17, 18]) {
   });
 }
 
-test('유형 미지원 8 · 자동차 저당의 이자를 전액 인정하면 비율 차이', () => {
-  const { p, columns } = sheet(8);
-  assert.equal(p.rows[1].percent, 50.2);
-  assert.deepEqual(columns, [expected(p.rows[0]), { ...expected(p.rows[1]), percent: '38.6 %' }]);
+test('조건부 일치 8 · 자동차 일반 저당권 미등기 이자 제외 시 원본 배당표·비율 일치', () => {
+  const { p, columns, text } = sheet(8);
+  assert.deepEqual(columns, p.rows.map(expected));
+  assert.ok(text.includes(money(p.rows[1].paid)));
+  assert.ok(text.includes('50.2 %'));
 });
 
-test('유형 미지원 17 · 건설기계 저당의 이자를 전액 인정하면 공과금 2,234,242원 감소', () => {
-  const { p, columns } = sheet(17);
-  const [mortgage, charge] = p.rows;
+test('조건부 일치 17 · 건설기계 일반 저당권 미등기 이자 제외 시 저당·공과금 원본 일치', () => {
+  const { p, columns, text } = sheet(17);
+  assert.deepEqual(columns, p.rows.map(expected));
+  assert.ok(text.includes('10,000,000'));
+  assert.ok(text.includes('5,157,243'));
+  assert.ok(text.includes('10.22 %'));
+});
+
+test('8·17 경계 · 일반 저당권 이자 등기 여부 미확인 시 보류, 등기됨 선택 시 이자 포함', () => {
+  for (const id of [8, 17]) {
+    const held = run(id, (d) => {
+      const m = d.creditors.flatMap((c) => c.claims).find((q) => q.kind === 'mortgage');
+      delete m.facts.interestRegistered;
+    });
+    assert.equal(held.result.draft, undefined);
+    assert.match(held.issues.join('\n'), /이자·위약금 등기\(등록\) 여부/);
+  }
+  const { p: p8, columns: c8 } = sheet(8, (d) => {
+    const m = d.creditors.flatMap((c) => c.claims).find((q) => q.kind === 'mortgage');
+    m.facts.interestRegistered = { value: 'yes', status: 'verified', source: '등기 확인' };
+  });
+  assert.deepEqual(c8, [expected(p8.rows[0]), { ...expected(p8.rows[1]), percent: '38.6 %' }]);
+  const { p: p17, columns: c17 } = sheet(17, (d) => {
+    const m = d.creditors.flatMap((c) => c.claims).find((q) => q.kind === 'mortgage');
+    m.facts.interestRegistered = { value: 'yes', status: 'verified', source: '등기 확인' };
+  });
+  const [mortgage, charge] = p17.rows;
   const rest = money(charge.paid - mortgage.interest);
-  assert.deepEqual(columns, [
+  assert.deepEqual(c17, [
     { ...expected(mortgage), paid: money(mortgage.paid + mortgage.interest), remaining: rest },
     { ...expected(charge), paid: rest, percent: '5.79 %' },
   ]);
