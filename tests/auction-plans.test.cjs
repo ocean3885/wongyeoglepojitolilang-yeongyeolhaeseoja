@@ -158,6 +158,99 @@ test('부분 비교 9 · 등기 5건을 사전 합산한 한 건의 수치만 �
   assert.deepEqual(columns, p.rows.map(expected));
 });
 
+test('사례 9 확장 · 동일 채권자 복수 근저당 5건 개별 등기 열 배당 및 순서 무관성', () => {
+  const p = plan(9);
+  const { right, scenario } = require('./auction-c1-audit.cjs');
+  const entries = [
+    { id: 'm1', date: '2017-05-04', receipt: '101', principal: '100000000', interest: '30000000', maximum: '120000000', own: true },
+    { id: 'm2', date: '2017-05-04', receipt: '102', principal: '90000000', interest: '28000000', maximum: '110000000', own: false },
+    { id: 'm3', date: '2018-03-10', receipt: '', principal: '85000000', interest: '27000000', maximum: '100000000', own: false },
+    { id: 'm4', date: '2019-06-15', receipt: '', principal: '75220000', interest: '26509303', maximum: '90000000', own: false },
+    { id: 'm5', date: '2020-01-20', receipt: '', principal: '60000000', interest: '25000000', maximum: '78000000', own: false },
+  ];
+  const makeCase = (list) => {
+    const claims = list.map((e) => {
+      const total = String(BigInt(e.principal) + BigInt(e.interest));
+      return right('mortgage', {
+        registrationDate: e.date,
+        ...(e.receipt ? { registrationReceipt: e.receipt } : {}),
+        mortgageType: 'maximum',
+        maximumAmount: e.maximum,
+        securedPrincipal: e.principal,
+        contractInterest: e.interest,
+        delayInterest: '0',
+        penalty: '0',
+        ownAuction: e.own ? 'yes' : 'no',
+        partialTransfer: 'no',
+        ...(e.own ? { scope: 'interest', requestedPrincipal: e.principal } : {}),
+        sameDebtor: 'yes',
+        thirdOwner: 'no',
+        excessClaimed: 'no',
+      }, {
+        id: e.id,
+        claimedPrincipal: e.principal,
+        claimedInterest: e.interest,
+        claimedCosts: '0',
+        ...(e.own
+          ? { demandDate: '', participationRoute: 'auction', auctionApplicationDate: '2026-01-05' }
+          : { participationRoute: 'registration' }),
+        laterStatementDate: '2026-03-01',
+        laterStatementAmount: total,
+        amountAsOf: '2026-12-23',
+      });
+    });
+    const funds = [p.delayAndProcedure, p.previousDeposit, p.saleInterest, p.appealDeposit];
+    const data = scenario([claims[0]], {
+      caseNumber: '계획안 9 개별등기',
+      auctionType: 'security',
+      location: '전주시',
+      coOwned: 'no',
+      firstRegistrationDate: '2026-01-10',
+      demandDeadline: '2026-03-31',
+      salePaymentDate: '2026-05-10',
+      distributionDate: '2026-12-23',
+      salePrice: String(p.sale),
+      fundDetails: funds.map(String),
+      otherProceeds: String(funds.reduce((a, b) => a + b)),
+      enforcementCost: String(p.executionCost),
+    });
+    data.creditors = [{ id: 'bank-1', name: '단일은행', claims }];
+    return prepareCaseForReview(data);
+  };
+
+  const forward = makeCase(entries);
+  const resF = reviewDistribution(forward);
+  assert.ok(resF.draft, [...resF.issues, ...resF.reviews.flatMap(r => r.issues)].join('\n'));
+  assert.deepEqual(resF.draft.rows.map(r => [r.priority, r.date, r.receipt, r.claim, r.paid]), [
+    [1, '2017-05-04', '101', 120000000n, 120000000n],
+    [2, '2017-05-04', '102', 110000000n, 110000000n],
+    [3, '2018-03-10', '', 100000000n, 66088626n],
+    [4, '2019-06-15', '', 90000000n, 0n],
+    [5, '2020-01-20', '', 78000000n, 0n],
+  ]);
+  assert.deepEqual(resF.draft.payouts, [{ name: '단일은행', amount: BigInt(p.net) }]);
+  assert.equal(resF.draft.remainder, 0n);
+
+  const pagesF = distributionPages(forward, resF);
+  const tablesF = pagesF.filter(page => page.table);
+  // 0원 후순위 2건은 배당표 열에서 제외되므로 3열 = 1쪽
+  assert.equal(tablesF.length, 1);
+  const xmlF = new TextDecoder().decode(readZipEntries(distributionHwpx(pagesF)).find(f => f.name === 'Contents/section0.xml').data);
+  assert.match(xmlF, /2017\.05\.04\.제101호/);
+  assert.match(xmlF, /2017\.05\.04\.제102호/);
+  assert.match(xmlF, /66,088,626/);
+
+  // 5건 입력 순서를 뒤집어도 동일한 순위·배당액·HWPX 결과
+  const reversed = makeCase([...entries].reverse());
+  const resR = reviewDistribution(reversed);
+  assert.ok(resR.draft);
+  assert.deepEqual(
+    resR.draft.rows.map(r => [r.priority, r.date, r.receipt, r.claim, r.paid]),
+    resF.draft.rows.map(r => [r.priority, r.date, r.receipt, r.claim, r.paid]),
+  );
+  assert.deepEqual(resR.draft.payouts, resF.draft.payouts);
+});
+
 test('7 · 소액분 판단과 별도로 확정일자부 보증금만 정산하면 법원표의 두 칸과 일치', () => {
   const p = plan(7);
   const data = prepareCaseForReview(planInput(p));
