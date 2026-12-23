@@ -309,7 +309,7 @@ test('복수 잉여금 귀속자는 원 단위 안분·연속 잔액·저장 왕
   const { intakeSave, readIntakeRecord } = load('src/lib/auction/intake.ts');
   const { prepareSave } = load('src/lib/auction/storage.ts');
   const data = practice(101);
-  data.salePrice = '100000100';
+  data.salePrice = '140000100';
   data.surplusRecipients = [
     { id: 'r1', name: '상속인 갑', shareNumerator: '1', shareDenominator: '3', role: '한정상속인(잉여금)' },
     { id: 'r2', name: '상속인 을', shareNumerator: '1', shareDenominator: '3', role: '한정상속인(잉여금)' },
@@ -346,7 +346,7 @@ test('복수 잉여금 귀속자는 원 단위 안분·연속 잔액·저장 왕
 
   // 100원 잉여금의 1/3씩 분배 시 34/33/33원 단수 확인
   const odd = structuredClone(data);
-  odd.salePrice = '80000100';
+  odd.salePrice = '120000100';
   const oddPrepared = prepareCaseForReview(odd);
   const oddResult = reviewDistribution(oddPrepared);
   const { distributionEntries } = load('src/app/auction-distribution/distributionEntries.ts');
@@ -373,7 +373,7 @@ test('복수 잉여금 귀속자는 원 단위 안분·연속 잔액·저장 왕
 
   // 잉여금 0원일 때는 잉여금 열을 추가하지 않음
   const zeroRem = structuredClone(data);
-  zeroRem.salePrice = '80000000';
+  zeroRem.salePrice = '120000000';
   const zeroPrepared = prepareCaseForReview(zeroRem);
   const zeroResult = reviewDistribution(zeroPrepared);
   assert.equal(zeroResult.draft.remainder, 0n);
