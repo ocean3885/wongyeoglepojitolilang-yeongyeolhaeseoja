@@ -3,6 +3,31 @@
   "name": "원격레포지토리랑 연결해서작업하려해",
   "createdAt": "2026-12-23T00:06:49.378Z",
   "filename": "3793f2b2-4873-40c7-b68f-5c18fad8a1ca.json",
-  "geminiStarted": false,
-  "messages": []
+  "geminiStarted": true,
+  "messages": [
+    {
+      "id": "34a1d05a-65df-40d6-920e-85b12d45f984",
+      "role": "user",
+      "content": "원격레포지토리랑 연결해서작업하려해",
+      "status": "pending",
+      "model": "gemini-helium-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-23T00:13:57.614Z",
+      "sender": "ios",
+      "is_cancelled": false
+    },
+    {
+      "id": "f6d0378c-79f2-44bc-8514-d0bda16725db",
+      "role": "agent",
+      "content": "The agent started on a machine in a place Google doesn't serve, so it couldn't answer.\nSend your message again — the next one usually starts somewhere else.",
+      "status": "error",
+      "model": "gemini-helium-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "34a1d05a-65df-40d6-920e-85b12d45f984",
+      "created_at": "2026-12-23T00:14:00.698Z",
+      "sender": "macOS",
+      "is_cancelled": false
+    }
+  ]
 }
