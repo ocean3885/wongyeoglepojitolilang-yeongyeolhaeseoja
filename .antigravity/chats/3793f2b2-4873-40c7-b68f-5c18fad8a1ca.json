@@ -76,6 +76,18 @@
       "created_at": "2026-12-23T00:23:47.996Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "69a01bae-13ee-4655-a550-f18e0413b186",
+      "role": "user",
+      "content": "Main브랜치와 일단 연결",
+      "status": "pending",
+      "model": "gemini-helium-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-23T00:25:05.589Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
