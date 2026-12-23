@@ -280,6 +280,18 @@
       "created_at": "2026-12-23T01:30:36.162Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "3498a98b-7803-47a3-9e27-7de1415eed28",
+      "role": "user",
+      "content": "보충면세별지 부동산별지 순서는 어떻게되나요",
+      "status": "pending",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-23T01:31:37.103Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
