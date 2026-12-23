@@ -12,6 +12,7 @@ const coreKeys = [
   'registrationDate',
   'maximumAmount',
   'registeredPrincipal',
+  'interestRegistered',
   'securedPrincipal',
   'contractInterest',
   'delayInterest',
