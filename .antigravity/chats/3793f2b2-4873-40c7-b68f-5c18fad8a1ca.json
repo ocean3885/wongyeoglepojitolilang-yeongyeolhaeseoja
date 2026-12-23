@@ -52,6 +52,18 @@
       "created_at": "2026-12-23T00:14:55.339Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "4350e9b9-708f-46c1-910a-92ceeabe7b3d",
+      "role": "user",
+      "content": "https://github.com/ocean3885/courtai.git",
+      "status": "pending",
+      "model": "gemini-helium-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-23T00:23:26.744Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
