@@ -268,6 +268,18 @@
       "created_at": "2026-12-23T01:26:14.857Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "4e44f192-07ab-4a01-b566-75062d76dfee",
+      "role": "agent",
+      "content": "2단계(배당표 각주·통지 메모 별지 출력) 코드·UI·테스트·문서 반영을 마치고 관련 회귀 테스트를 실행 중입니다. 완료되는 대로 `lint`와 `build` 검증까지 이어서 마무리하겠습니다.\n관련 경매배당 테스트 204건이 모두 통과했습니다. 현재 안정성 회귀 테스트(1,020건), `npm run lint`, `npm run build` 검증을 이어서 진행 중입니다. 완료되는 대로 결과를 정리해 드리겠습니다.\n2단계(배당표 각주·통지 메모 별지 출력 — 사례 15·17)를 완료하고 검증을 마쳤습니다.\n\n### 변경 사항 요약\n\n- **스키마·검증**\n  - [src/lib/auction-distribution-v2.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/lib/auction-distribution-v2.ts): `AuctionCaseV2`에 선택 필드 `distributionNotes?: string` 추가(최대 2,000자, XML 비허용 제어문자 차단, 기존 V2/V3 데이터 완전 하위호환).\n- **별지·HWPX 출력**\n  - [src/app/auction-distribution/distributionSheet.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/distributionSheet.ts): `distributionNotes`에 내용이 있을 때만 `배당표 보충 명세` 별지에 `배당표 각주 · 통지 사항` 섹션으로 줄 단위 출력(미입력·공백만 입력 시 별지를 추가하지 않음, 배당액 계산에는 영향 없음).\n- **입력·결과 UI**\n  - [src/app/auction-distribution/AuctionDistributionIntake.tsx](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/AuctionDistributionIntake.tsx): `① 사건·기준`의 `배당표 기재사항 · 부동산의 표시 (선택)` 영역에 `배당표 각주 · 통지 메모 (별지 · 선택)` 입력란 추가.\n  - [src/app/auction-distribution/DistributionReport.tsx](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/DistributionReport.tsx): 배당표 초안 화면에서도 등록된 각주·통지 사항을 함께 표시.\n- **테스트·문서**\n  - [tests/fixtures/auction-plan-input.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/fixtures/auction-plan-input.cjs), [tests/auction-plans.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-plans.test.cjs): 사례 15(잉여금 채권가압류 `13,163,822원` 통지) 및 사례 17(공과금 4대 보험 세부 내역)의 `배당표 보충 명세`·HWPX 출력 검증 추가.\n  - [tests/auction-distribution-sheet.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-distribution-sheet.test.cjs): 계산 불변성, 저장(V3) 왕복, XML 특수문자 이스케이프, 공백 입력 시 미생성, 길이·제어문자 검증 거부 테스트 추가.\n  - [docs/auction-plan-regression.md](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/docs/auction-plan-regression.md): 사례 15 통지 각주 지원 상태 갱신.\n\n### 검증 결과\n- 경매배당 관련 테스트 6개 파일(`auction-plans`, `auction-distribution-sheet`, `auction-intake`, `auction-unification`, `auction-c2`, `auction-c3`): **204건 전원 통과**\n- [tests/auction-stability.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-stability.test.cjs) (가상 사건 1,020건): **8개 묶음 전원 통과**\n- `npm run lint`: 통과 (오류 0건)\n- `npm run build`: 통과 (TypeScript 및 33개 라우트 빌드 성공)\n\n변경된 화면은 아래 링크에서 확인하실 수 있습니다.\nhttps://antigravity.luch.dev/site/4c252ba1-da44-4240-a46f-7914dc3e1dbe/29d99af79daae3d631ef4792/\n\n이어서 **3단계(사례 18 · 복수 잉여금 귀속자 분배)**로 진행할까요?",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "e3c4f912-8900-4a83-85ea-879c0fcdd2cb",
+      "created_at": "2026-12-23T01:30:36.162Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
