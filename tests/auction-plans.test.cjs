@@ -214,6 +214,8 @@ test('사례 9 확장 · 동일 채권자 복수 근저당 5건 개별 등기 �
       otherProceeds: String(funds.reduce((a, b) => a + b)),
       enforcementCost: String(p.executionCost),
     });
+    data.rules.zone = 'other';
+    data.rules.approval = '2026-04-01';
     data.creditors = [{ id: 'bank-1', name: '단일은행', claims }];
     return prepareCaseForReview(data);
   };

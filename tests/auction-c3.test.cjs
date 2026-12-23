@@ -193,7 +193,7 @@ test('동일 채권자 복수 근저당은 별개 등기·별개 원금이면 �
         maximumAmount: String(BigInt(principal) + 5000000n),
         ...extra,
       },
-      { id, ...patch },
+      { id, claimedPrincipal: principal, ...patch },
     );
 
   // 1) 설정일 다름 + 원금 다름 -> debtKey 없이도 개별 등기 열 배당 및 V3 저장 왕복
