@@ -16,7 +16,7 @@ export function DistributionReport({ data, result, showDraft, edit, navigate }: 
   const { issues, reviews, comparisons, draft, available } = result;
   const byKey = new Map(reviews.map(r => [r.key, r]));
   const entries = showDraft && draft ? distributionEntries(data, result) : undefined;
-  const surplus = entries?.surplus;
+  const surpluses = entries?.surpluses ?? [];
   const pending = reviews.filter(r => r.issues.length).length;
   const excluded = reviews.filter(r => r.excluded).length;
   return <section className="space-y-3 text-[13px]">
@@ -92,17 +92,17 @@ export function DistributionReport({ data, result, showDraft, edit, navigate }: 
           </td></tr>}
           </Fragment>;
           })}</tbody>
-          <tfoot><tr><td colSpan={5} className="text-left">{surplus ? '채권자 소계' : '합계'}</td>
+          <tfoot><tr><td colSpan={5} className="text-left">{surpluses.length ? '채권자 소계' : '합계'}</td>
             <td className="text-right">{formatWon(entries.creditors.reduce((sum,{row}) => sum + row.claim, 0n))}</td>
             <td className="text-right">{formatWon(draft.distributed)}</td><td>{formatWon(draft.remainder)}</td><td></td>
             <td className="text-right">{formatWon(entries.creditors.reduce((sum,{row}) => sum + row.unpaid, 0n))}</td>
           </tr>
-          {surplus && <tr>
-            <td className="text-left">{surplus.priority}</td><td className="text-left">{surplus.name}</td>
-            <td className="text-left">{surplus.reason}</td><td colSpan={3}></td>
-            <td>{formatWon(surplus.amount)}</td><td>{formatWon(0n)}</td><td>{surplus.percent}</td><td></td>
-          </tr>}
-          {surplus && <tr><td colSpan={6} className="text-left">합계</td><td>{formatWon(available)}</td><td>{formatWon(0n)}</td><td colSpan={2}></td></tr>}
+          {surpluses.map((s, idx) => <tr key={`surplus-${idx}`}>
+            <td className="text-left">{s.priority}</td><td className="text-left">{s.name}</td>
+            <td className="whitespace-pre-line text-left">{s.reason}</td><td colSpan={3}></td>
+            <td>{formatWon(s.amount)}</td><td>{formatWon(s.balance)}</td><td>{s.percent}</td><td></td>
+          </tr>)}
+          {surpluses.length > 0 && <tr><td colSpan={6} className="text-left">합계</td><td>{formatWon(available)}</td><td>{formatWon(0n)}</td><td colSpan={2}></td></tr>}
           </tfoot>
         </table>
       </div>

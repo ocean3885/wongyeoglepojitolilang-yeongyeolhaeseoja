@@ -292,6 +292,54 @@
       "created_at": "2026-12-23T01:31:37.103Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "6e97032a-533d-4488-b4ba-506ac4339a4c",
+      "role": "agent",
+      "content": "현재 [distributionSheet.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/distributionSheet.ts#L140-L148) 기준으로 미리보기와 HWPX의 페이지 순서는 다음과 같습니다.\n\n1. **배당표 본표** (`1/N` ~ `N/N`, 채권자·소유자 3열당 1쪽)\n2. **부동산의 표시** 별지 (본표 바로 뒤, 항상 생성 · 32줄 초과 시 `부동산의 표시 (계속)`)\n3. **배당표 보충 명세** 별지 (보충 항목이나 통지 메모가 있을 때만 맨 뒤에 생성 · 32줄 초과 시 `배당표 보충 명세 (계속)`)\n   - 보충 명세 내부 순서: ① 본표 잘림/배당이유/기준액 보충 → ② 실제 수령인별 예상 지급액(질권·대위·대신 변제 시) → ③ `배당표 각주 · 통지 사항`\n\n순서를 `배당표 보충 명세` 먼저 나오도록 바꾸고 싶으시면 바로 조정해 드릴 수 있고, 현재 순서가 괜찮으시면 **3단계(사례 18 · 복수 잉여금 귀속자 분배)**로 넘어가겠습니다. 어떻게 할까요?",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "3498a98b-7803-47a3-9e27-7de1415eed28",
+      "created_at": "2026-12-23T01:31:58.640Z",
+      "sender": "macOS",
+      "is_cancelled": false
+    },
+    {
+      "id": "f4656353-94ce-4dd5-9de4-616a54312043",
+      "role": "user",
+      "content": "3단계 계획 제시해줘",
+      "status": "pending",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-23T01:34:26.220Z",
+      "sender": "ios",
+      "is_cancelled": false
+    },
+    {
+      "id": "9b8a7a55-851c-446c-a1f4-38d8139f25fa",
+      "role": "agent",
+      "content": "**3단계(사례 18 · 복수 잉여금 귀속자 지분 분배)** 세부 작업 계획입니다.\n\n### 핵심 원칙\n- **적용 범위 분리**: 매각 대상 자체가 공유지분인 경매(`coOwned: 'yes'`)는 기존대로 보류를 유지하고, **단독 소유 재단 배당 후 남은 잉여금의 귀속 분배**(한정상속인·공동상속인 등)에만 적용합니다.\n- **기존 사건 100% 하위호환**: `surplusRecipients`가 비어 있으면 기존 단일 `ownerName` 잉여금 열과 완전히 동일하게 동작합니다.\n\n---\n\n### 세부 작업 단계\n\n#### 1. 데이터 모델·검증 추가 ([src/lib/auction-distribution-v2.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/lib/auction-distribution-v2.ts))\n- `AuctionCaseV2`에 선택 필드 `surplusRecipients?: SurplusRecipient[]` 추가:\n  - `id`: 식별자\n  - `name`: 귀속자명 (예: 상속인 이름)\n  - `shareNumerator`, `shareDenominator`: 지분 분자·분모 (양의 정수 문자열 — `3/5`, `60/100`, `1/3` 등 모든 비율을 오차 없이 표현)\n  - `role?`: 배당이유 표기 (선택, 예: `한정상속인(잉여금)`, 비우면 `소유자(잉여금)`)\n- `validateShape`에서 배열 상한(50건), `id` 중복 금지, 문자열 길이, 양의 정수 패턴 검증.\n\n#### 2. 지분 합계 검산·보류 처리 ([src/lib/auction/review.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/lib/auction/review.ts))\n- `surplusRecipients`가 1건 이상 입력된 경우:\n  - 이름·분자·분모 누락 또는 0 이하 값 검사.\n  - BigInt 최대공약수/최소공배수(`gcd`/`lcm`)로 **지분 합계가 정확히 `1`(= 100%)인지** 오차 없이 검산.\n  - 불일치 시 `issues`에 보류 사유를 추가해 배당표 생성을 차단.\n\n#### 3. 원 단위 분배 및 연속 잔액 계산 ([src/app/auction-distribution/distributionEntries.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/distributionEntries.ts))\n- 단일 `surplus` 대신 `surpluses: SurplusEntry[]` 반환(각 항목: `name`, `reason`, `percent`, `priority`, `amount`, `balance`).\n- `draft.remainder > 0n`이고 `surplusRecipients`가 있으면 공통분모 기준 가중치(`w_i * remainder`)로 [apportionWon](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/lib/apportion-won.ts) 호출:\n  - 모든 귀속자는 동일 순위(`마지막 채권자 순위 + 1`), `배당비율 100 %`.\n  - 열마다 `잔여액`을 연속 차감해 마지막 귀속자에서 정확히 `0원` 확인(사례 18: `37,899,843원` 잔여 `25,266,562원` → `25,266,562원` 잔여 `0원`).\n  - 단수 1원 잔액은 기존 안분 규칙과 동일하게 입력 순서 기준 배정, 분배액이 `0원`인 극소 지분 열은 본표에서 제외.\n\n#### 4. 배당표·HWPX·입력 UI 반영\n- [src/app/auction-distribution/distributionSheet.ts](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/distributionSheet.ts): `surpluses`를 순차 열로 출력하고 각 열에 실제 `s.balance` 표시(사례 18의 4열은 자동으로 2쪽 `1/2`, `2/2` 분할).\n- [src/app/auction-distribution/DistributionReport.tsx](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/DistributionReport.tsx): 초안 표 하단(`tfoot`)에 복수 잉여금 귀속자 행과 연속 잔여액 표시.\n- [src/app/auction-distribution/AuctionDistributionIntake.tsx](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/src/app/auction-distribution/AuctionDistributionIntake.tsx): `① 사건·기준`의 `소유권 이전·전 소유자 체납국세·기타` 카드(현재 소유자 아래)에 **잉여금 복수 귀속자 추가/삭제 UI**와 실시간 지분 합계 표시(정상/불일치 안내) 추가.\n\n#### 5. 테스트·문서 갱신 및 검증\n- [tests/fixtures/auction-plan-input.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/fixtures/auction-plan-input.cjs), [tests/auction-plans.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-plans.test.cjs): 사례 18의 `구조 미지원 18` 테스트를 **4칸 원본 일치(`당해세`, `저당`, `60%`, `40%`) + 2쪽 HWPX 출력 검증**으로 전환.\n- [tests/auction-distribution-sheet.test.cjs](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/tests/auction-distribution-sheet.test.cjs): `1/3` × 3명 단수 1원 분배, 지분 합계 ≠ 1 보류, 공유지분(`coOwned: 'yes'`) 보류 유지, V3 저장 왕복, 잉여금 0원 시 미출력 경계 테스트 추가.\n- [docs/auction-plan-regression.md](https://github.com/ocean3885/wongyeoglepojitolilang-yeongyeolhaeseoja/blob/main/docs/auction-plan-regression.md): 사례 18 검증 결과 갱신.\n- 경매배당 테스트 + 안정성 1,020건 + `npm run lint` + `npm run build` 검증.\n\n---\n\n지분 입력은 `1/3`·`3/5`·`60/100` 모두 정확하게 표현되는 **분자/분모 방식**으로 잡았습니다. 이 계획대로 3단계 진행할까요?",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "f4656353-94ce-4dd5-9de4-616a54312043",
+      "created_at": "2026-12-23T01:35:15.288Z",
+      "sender": "macOS",
+      "is_cancelled": false
+    },
+    {
+      "id": "1298247e-48a0-4702-b583-bfa76452035e",
+      "role": "user",
+      "content": "네",
+      "status": "pending",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-23T01:36:53.009Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
