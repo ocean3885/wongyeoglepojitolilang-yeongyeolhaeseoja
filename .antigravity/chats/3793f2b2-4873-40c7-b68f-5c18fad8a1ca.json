@@ -148,6 +148,18 @@
       "created_at": "2026-12-23T00:31:48.390Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "68719c43-97bc-482e-8223-7a511181bed8",
+      "role": "user",
+      "content": "이전커밋들참고해서 최근작업흐름을분석해서 이후작업방향을 추천해줘",
+      "status": "pending",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-23T00:40:23.480Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
