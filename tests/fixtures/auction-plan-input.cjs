@@ -128,6 +128,7 @@ function planInput(plan) {
     salePaymentDate: '2026-05-10', distributionDate: '2026-12-23',
     salePrice: String(plan.sale), fundDetails: funds.map(String),
     otherProceeds: String(funds.reduce((a, b) => a + b)), enforcementCost: String(plan.executionCost),
+    ...([15, 17].includes(plan.id) && plan.noteSummary ? { distributionNotes: plan.noteSummary } : {}),
   });
   data.rules.zone = 'other';
   data.rules.approval = '2026-04-01';

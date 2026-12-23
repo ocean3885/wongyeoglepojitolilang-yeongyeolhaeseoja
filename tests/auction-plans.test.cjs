@@ -140,7 +140,11 @@ for (const id of [3,15]) {
     assert.ok(text.includes('채무자겸소유자(잉여금)'));
     const ratio = text.split('</hp:tr>').find(line => line.includes('배 당 비 율'));
     assert.ok(ratio.split('</hp:tc>')[3].includes('<hp:t>100 %</hp:t>'));
-    if (id === 15) assert.doesNotMatch(text, /13,163,822/);
+    if (id === 15) {
+      assert.match(text, /배당표 보충 명세/);
+      assert.match(text, /배당표 각주 · 통지 사항/);
+      assert.match(text, /2026\.04\.29\. 서민금융진흥원, 잉여금 채권가압류, 13,163,822원 통지 접수/);
+    }
   });
 }
 
@@ -275,6 +279,9 @@ test('조건부 일치 17 · 건설기계 일반 저당권 미등기 이자 제�
   assert.ok(text.includes('10,000,000'));
   assert.ok(text.includes('5,157,243'));
   assert.ok(text.includes('10.22 %'));
+  assert.match(text, /배당표 보충 명세/);
+  assert.ok(text.includes('7,392,890원'));
+  assert.ok(text.includes('23,036,140원'));
 });
 
 test('8·17 경계 · 일반 저당권 이자 등기 여부 미확인 시 보류, 등기됨 선택 시 이자 포함', () => {

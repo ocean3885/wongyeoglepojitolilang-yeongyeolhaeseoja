@@ -267,3 +267,40 @@ test('당해세 일부만 대신 변제하면 같은 순위에서 수령인을 �
   assert.match(xml,/임차인 갑\s+140,000,000원/);
   assert.deepEqual(result.draft,before);
 });
+
+test('배당표 각주·통지 메모는 계산액을 바꾸지 않고 저장 왕복 후 보충 명세 별지와 HWPX에 출력한다', () => {
+  const { intakeSave, readIntakeRecord } = load('src/lib/auction/intake.ts');
+  const { prepareSave } = load('src/lib/auction/storage.ts');
+  const data = practice(101);
+  const before = reviewDistribution(prepareCaseForReview(data));
+  const beforePages = distributionPages(prepareCaseForReview(data), before);
+  assert.equal(beforePages.some(p => !('table' in p) && p.title.startsWith('배당표 보충 명세')), false);
+
+  data.distributionNotes = '   \n\t  ';
+  const blankPages = distributionPages(prepareCaseForReview(data), reviewDistribution(prepareCaseForReview(data)));
+  assert.equal(blankPages.some(p => !('table' in p) && p.title.startsWith('배당표 보충 명세')), false);
+
+  data.distributionNotes = '2026.04.29. 서민금융진흥원, 잉여금 채권가압류, 13,163,822원 통지 접수\n참고: <채권자 & 공탁> 확인 필요';
+  const saved = prepareSave(intakeSave(data, 1));
+  assert.ok(saved);
+  const opened = prepareCaseForReview(readIntakeRecord(JSON.parse(JSON.stringify(saved))).data);
+  assert.equal(opened.distributionNotes, data.distributionNotes);
+  const after = reviewDistribution(opened);
+  assert.deepEqual(after.draft.rows, before.draft.rows);
+  assert.equal(after.draft.remainder, before.draft.remainder);
+
+  const pages = distributionPages(opened, after);
+  const annex = pages.find(p => !('table' in p) && p.title === '배당표 보충 명세');
+  assert.ok(annex);
+  assert.match(annex.lines.join('\n'), /배당표 각주 · 통지 사항/);
+  assert.match(annex.lines.join('\n'), /13,163,822원 통지 접수/);
+  const xml = section(pages);
+  assert.match(xml, /배당표 보충 명세/);
+  assert.match(xml, /13,163,822원 통지 접수/);
+  assert.match(xml, /&lt;채권자 &amp; 공탁&gt;/);
+
+  data.distributionNotes = '가'.repeat(2001);
+  assert.equal(intakeSave(data, 1), undefined);
+  data.distributionNotes = '잘못된\u0000문자';
+  assert.equal(intakeSave(data, 1), undefined);
+});
